@@ -2,11 +2,11 @@
 # Read-only: is this verify-hab instance worth driving? Writes nothing.
 # Usage: doctor.sh <run-dir>
 set -uo pipefail
-run=$(cd "$1" && pwd -P); state="$run/instance/state.json"; ok=1
+run=$(cd "$1" && pwd -P); logical=$(cd "$1" && pwd); state="$run/instance/state.json"; ok=1
 fail() { echo "FAIL $*"; ok=0; }
 [ -f "$state" ] || { echo "FAIL no state.json (not launched or cleaned up)"; exit 1; }
 pid=$(cat "$run/instance/stack.pid" 2>/dev/null || true); url=$(jq -r .url "$state"); port=$(jq -r .port "$state")
-if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -qF "stack.mjs $run"; then
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -qF -e "stack.mjs $run" -e "stack.mjs $logical"; then
   echo "ok   process $pid is our stack.mjs for $run"
 else fail "stack process not running (pid='$pid')"; fi
 if lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | grep -qx "$pid"; then echo "ok   127.0.0.1:$port owned by $pid"

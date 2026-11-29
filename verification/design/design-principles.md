@@ -762,7 +762,7 @@ Scope: Opt-in host A2A entry, one host process per state directory. Not multi-ho
 
 Checks: js-root.
 
-Sources: [docs/a2a/a2a-host-preview.md:109](../../docs/a2a/a2a-host-preview.md#L109-L111), [docs/a2a/a2a-host-preview.md:132](../../docs/a2a/a2a-host-preview.md#L132-L132), [.claude/skills/verify-hab/features/a2a-host.md:40](../../.claude/skills/verify-hab/features/a2a-host.md#L40-L40), [docs/a2a/a2a-host-preview.md:80](../../docs/a2a/a2a-host-preview.md#L80-L80), [docs/a2a/a2a-host-preview.md:105](../../docs/a2a/a2a-host-preview.md#L105-L105), [docs/a2a/a2a-host-preview.md:53](../../docs/a2a/a2a-host-preview.md#L53-L53), [.claude/skills/verify-hab/features/a2a-host.md:45](../../.claude/skills/verify-hab/features/a2a-host.md#L45-L45), [.claude/skills/verify-hab/features/a2a-host.md:14](../../.claude/skills/verify-hab/features/a2a-host.md#L14-L14), [.claude/skills/verify-hab/features/a2a-host.md:39](../../.claude/skills/verify-hab/features/a2a-host.md#L39-L39), [docs/a2a/a2a-host-preview.md:55](../../docs/a2a/a2a-host-preview.md#L55-L55), [docs/a2a/a2a-host-preview.md:138](../../docs/a2a/a2a-host-preview.md#L138-L138).
+Sources: [docs/a2a/a2a-host-preview.md:109](../../docs/a2a/a2a-host-preview.md#L109-L111), [docs/a2a/a2a-host-preview.md:132](../../docs/a2a/a2a-host-preview.md#L132-L132), [docs/a2a/a2a-host-preview.md:80](../../docs/a2a/a2a-host-preview.md#L80-L80), [docs/a2a/a2a-host-preview.md:105](../../docs/a2a/a2a-host-preview.md#L105-L105), [docs/a2a/a2a-host-preview.md:53](../../docs/a2a/a2a-host-preview.md#L53-L53), [docs/a2a/a2a-host-preview.md:55](../../docs/a2a/a2a-host-preview.md#L55-L55), [docs/a2a/a2a-host-preview.md:138](../../docs/a2a/a2a-host-preview.md#L138-L138).
 
 ## Execution
 
@@ -858,11 +858,11 @@ The host-routed A2A entry has no engine evidence port. Recipient storage ACK lea
 
 Reason: The host cannot read a remote recipient's engine. The label keeps a recipient's self-report from passing as independently verified execution.
 
-Scope: Opt-in host A2A entry only. The preview composition with HabExecutionEvidence keeps HAB-E02. Covered in js-root by test/a2a-host.test.js; an actual product recipient's reply is not exercised. Its case "a WORKING Task whose reply window closes without a result fails as result_window_expired, and a late result does not revive it" ages the request two days while the host is stopped, waits for the stored Task to fail without a caller read, checks the reason, the outcome-unknown message and the empty Artifacts, and checks that a late result is ACKed without a record and leaves the status unchanged. Its case "a Task whose reply window closes while the host runs fails within seconds, not at the next once-a-minute maintenance" ages the request so that its window closes five seconds after a restart, after the restart's first maintenance pass, and checks that the stored Task fails within 20 seconds of that time without a read. A live drive cannot wait out the day (features/a2a-host.md a2a-window). A new unit control holds a pre-window result unconfirmed, reaches FAILED at the window, then confirms it and checks that it cannot revive the failed Task. It preserves the existing deadline semantics, not a new grace period. One-cycle timing is an unobstructed fixture claim, not a backlog guarantee. Decision: **accepted**.
+Scope: Opt-in host A2A entry only. The preview composition with HabExecutionEvidence keeps HAB-E02. Covered in js-root by test/a2a-host.test.js; an actual product recipient's reply is not exercised. Its case "a WORKING Task whose reply window closes without a result fails as result_window_expired, and a late result does not revive it" ages the request two days while the host is stopped, waits for the stored Task to fail without a caller read, checks the reason, the outcome-unknown message and the empty Artifacts, and checks that a late result is ACKed without a record and leaves the status unchanged. Its case "a Task whose reply window closes while the host runs fails within seconds, not at the next once-a-minute maintenance" ages the request so that its window closes five seconds after a restart, after the restart's first maintenance pass, and checks that the stored Task fails within 20 seconds of that time without a read. A live drive cannot wait out the day; the features/a2a-host.md recipe that named this was deleted with the legacy A2A entry (ADR-037), so only the test covers it. A new unit control holds a pre-window result unconfirmed, reaches FAILED at the window, then confirms it and checks that it cannot revive the failed Task. It preserves the existing deadline semantics, not a new grace period. One-cycle timing is an unobstructed fixture claim, not a backlog guarantee. Decision: **accepted**.
 
 Checks: js-root, native-recipient.
 
-Sources: [docs/a2a/a2a-host-preview.md:106](../../docs/a2a/a2a-host-preview.md#L106-L106), [docs/a2a/a2a-host-preview.md:116](../../docs/a2a/a2a-host-preview.md#L116-L129), [docs/hab-decisions.md:76](../../docs/hab-decisions.md#L76-L76), [.claude/skills/verify-hab/features/a2a-host.md:3](../../.claude/skills/verify-hab/features/a2a-host.md#L3-L3), [.claude/skills/verify-hab/features/a2a-host.md:43](../../.claude/skills/verify-hab/features/a2a-host.md#L43-L43), [docs/a2a/a2a-host-preview.md:80](../../docs/a2a/a2a-host-preview.md#L80-L80), [docs/hab-decisions.md:45](../../docs/hab-decisions.md#L45-L45), [.claude/skills/verify-hab/features/a2a-host.md:15](../../.claude/skills/verify-hab/features/a2a-host.md#L15-L15), [.claude/skills/verify-hab/features/a2a-host.md:44](../../.claude/skills/verify-hab/features/a2a-host.md#L44-L44).
+Sources: [docs/a2a/a2a-host-preview.md:106](../../docs/a2a/a2a-host-preview.md#L106-L106), [docs/a2a/a2a-host-preview.md:116](../../docs/a2a/a2a-host-preview.md#L116-L129), [docs/hab-decisions.md:76](../../docs/hab-decisions.md#L76-L76), [docs/a2a/a2a-host-preview.md:80](../../docs/a2a/a2a-host-preview.md#L80-L80), [docs/hab-decisions.md:45](../../docs/hab-decisions.md#L45-L45).
 
 ## Verification
 
@@ -916,15 +916,15 @@ Sources: [.claude/skills/verify-hab/features/communication-boundary.md:10](https
 
 ### HAB-V05 — Coordinator working is not model evidence
 
-Do not treat optional Task coordinator working state without runtime ID as evidence that the model ran.
+Retired (historical): the optional Task coordinator and Task path (src/task-bridge, legacy A2A) were deleted in ADR-037, and the boundary recipe's gotcha that stated this rule was removed with them. Original accepted statement, kept for provenance: Do not treat optional Task coordinator working state without runtime ID as evidence that the model ran.
 
-Reason: Scheduling/coordination progress differs from runtime acceptance or execution.
+Reason: The removed Task path cannot be verified against code that no longer exists. Keeping the ID with its original text preserves provenance without enforcing it.
 
-Scope: Optional Task path only; ordinary messaging has no Task requirement. Decision: **accepted**.
+Scope: Removed optional Task path; no current scope. Decision: **historical**.
 
 Checks: js-common-mcp.
 
-Sources: [.claude/skills/verify-hab/features/communication-boundary.md:11](https://github.com/s-hiraoku/hiraoku-agent-base/blob/c67711e2bb79670402e3b2cac10452344db7df00/.claude/skills/verify-hab/features/communication-boundary.md#L11-L12).
+Sources: [.claude/skills/verify-hab/features/communication-boundary.md:35](../../.claude/skills/verify-hab/features/communication-boundary.md#L35-L35).
 
 ### HAB-V08 — Owned isolation and retained evidence
 
@@ -936,7 +936,7 @@ Scope: Local verification lifecycle; process/readiness ownership must be establi
 
 Checks: mcp-durable-roundtrip.
 
-Sources: [.claude/skills/verify-hab/features/README.md:7](../../.claude/skills/verify-hab/features/README.md#L7-L10), [.claude/skills/verify-hab/SKILL.md:90](../../.claude/skills/verify-hab/SKILL.md#L90-L97), [.claude/skills/verify-hab/features/communication-boundary.md:36](../../.claude/skills/verify-hab/features/communication-boundary.md#L36-L36).
+Sources: [.claude/skills/verify-hab/features/README.md:7](../../.claude/skills/verify-hab/features/README.md#L7-L10), [.claude/skills/verify-hab/SKILL.md:90](../../.claude/skills/verify-hab/SKILL.md#L90-L97), [.claude/skills/verify-hab/features/communication-boundary.md:35](../../.claude/skills/verify-hab/features/communication-boundary.md#L35-L35).
 
 ### HAB-V09 — Local substitutions remain explicit
 
