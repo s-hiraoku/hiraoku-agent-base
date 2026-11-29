@@ -1047,7 +1047,7 @@
     },
     {
       "path": "verification/design/conflicts.md",
-      "sha256": "5c73c98c88a62a3d37247c82ac0c16236390a9a485c29bbad75729b7f37dec78",
+      "sha256": "985feb07211e08339b0fcb499d1f0f5752201cade360a9e33472d57243427231",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -1065,7 +1065,7 @@
     },
     {
       "path": "verification/design/document-review.md",
-      "sha256": "324ea519551bb5beb651fd30c90e390c7a68929963a767ac47539b5ab68f7d07",
+      "sha256": "f5c55287e1c588c1894f80bf010b2e227e211a8e31675e0ae498247d0cc2d806",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -4740,20 +4740,20 @@
         "HAB-V09",
         "HAB-V10"
       ],
-      "resolution": "No. Corrected wire recipe explicitly does not save receiver state; only independent pre-network-ACK SQLite/body/request evidence supports durable receiver claims.",
+      "resolution": "No. The raw wire recipe saves no receiver state and proves only HAB wire behavior; only independent pre-ACK SQLite evidence of the committed body supports a durable receipt claim. Since ADR-037 retired the agent SDK receiver inbox, that evidence is the host's delivery.sqlite row (leased with its body before hab_ack, acked with the body purged after it) read through an independent read-only connection by the boundary recipe, as HAB-V02 states.",
       "classification": "wire-versus-recipient-storage evidence",
       "citations": [
         {
           "path": ".claude/skills/verify-hab/features/receive-ack.md",
           "start": 22,
           "end": 24,
-          "excerpt_sha256": "9d84db105e272c7dd20e64875e1827f86d361e40cbbd6c64fd9f5626fb11310f"
+          "excerpt_sha256": "1451655de59953a0049325b4ddc076eaa4c47160894d7c32953ee2dc3fb52434"
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
           "start": 7,
           "end": 9,
-          "excerpt_sha256": "4d00f51738b7b98c441cbb27512b765a7e1f859feef45a03dbdde122034496a5"
+          "excerpt_sha256": "9428773c291f3d12fdc8a72cb6aad37cb41450ce4fddf4b8f442f3e0a8fa6418"
         }
       ]
     },
@@ -5018,7 +5018,7 @@
         "HAB-E20",
         "HAB-D20"
       ],
-      "resolution": "FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the features/a2a-host.md gotcha and the preview say the outcome is unknown. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.",
+      "resolution": "FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the preview says the outcome is unknown. The features/a2a-host.md recipe that also said so was deleted when ADR-037 retired the legacy A2A entry, so its two citations were removed. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.",
       "classification": "explicit-authority",
       "citations": [
         {
@@ -5032,18 +5032,6 @@
           "start": 125,
           "end": 127,
           "excerpt_sha256": "f4d2cf949bb0fff2f549aae73d03cf6434bef6e39b950bac277a9b07b1c9eb98"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 15,
-          "end": 15,
-          "excerpt_sha256": "1579883fb7fc97feb8ddab3cdca5172020fc5da97290d5ce441d820f1ab414c4"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 44,
-          "end": 44,
-          "excerpt_sha256": "15369aedd6d0db41639effdc3b7b73ac847ca0f21985614b3696f8261f2a6415"
         }
       ]
     },

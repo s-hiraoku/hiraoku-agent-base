@@ -278,9 +278,9 @@ Does raw relay_poll plus relay_ack establish durable receiving?
 
 Classification: wire-versus-recipient-storage evidence. Requirements: HAB-V09, HAB-V10.
 
-No. Corrected wire recipe explicitly does not save receiver state; only independent pre-network-ACK SQLite/body/request evidence supports durable receiver claims.
+No. The raw wire recipe saves no receiver state and proves only HAB wire behavior; only independent pre-ACK SQLite evidence of the committed body supports a durable receipt claim. Since ADR-037 retired the agent SDK receiver inbox, that evidence is the host's delivery.sqlite row (leased with its body before hab_ack, acked with the body purged after it) read through an independent read-only connection by the boundary recipe, as HAB-V02 states.
 
-Sources: [.claude/skills/verify-hab/features/receive-ack.md:22](https://github.com/s-hiraoku/hiraoku-agent-base/blob/135d9ca3a6fb93b9c2ce435f5674ede56bb0a338/.claude/skills/verify-hab/features/receive-ack.md#L22-L24), [.claude/skills/verify-hab/features/communication-boundary.md:7](https://github.com/s-hiraoku/hiraoku-agent-base/blob/135d9ca3a6fb93b9c2ce435f5674ede56bb0a338/.claude/skills/verify-hab/features/communication-boundary.md#L7-L9).
+Sources: [.claude/skills/verify-hab/features/receive-ack.md:22](https://github.com/s-hiraoku/hiraoku-agent-base/blob/a94dd3b980373e7d2ffbccaf5b05491b684f6864/.claude/skills/verify-hab/features/receive-ack.md#L22-L24), [.claude/skills/verify-hab/features/communication-boundary.md:7](https://github.com/s-hiraoku/hiraoku-agent-base/blob/a94dd3b980373e7d2ffbccaf5b05491b684f6864/.claude/skills/verify-hab/features/communication-boundary.md#L7-L9).
 
 ## HAB-C-V05 — resolved
 
@@ -358,9 +358,9 @@ Until 4715b4e HAB-E20 stated that a host Task whose execution_accepted was saved
 
 Classification: explicit-authority. Requirements: HAB-E20, HAB-D20.
 
-FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the features/a2a-host.md gotcha and the preview say the outcome is unknown. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.
+FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the preview says the outcome is unknown. The features/a2a-host.md recipe that also said so was deleted when ADR-037 retired the legacy A2A entry, so its two citations were removed. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.
 
-Sources: [docs/hab-decisions.md:45](../../docs/hab-decisions.md#L45-L45), [docs/a2a/a2a-host-preview.md:124](../../docs/a2a/a2a-host-preview.md#L124-L126), [.claude/skills/verify-hab/features/a2a-host.md:15](../../.claude/skills/verify-hab/features/a2a-host.md#L15-L15), [.claude/skills/verify-hab/features/a2a-host.md:44](../../.claude/skills/verify-hab/features/a2a-host.md#L44-L44).
+Sources: [docs/hab-decisions.md:45](../../docs/hab-decisions.md#L45-L45), [docs/a2a/a2a-host-preview.md:124](../../docs/a2a/a2a-host-preview.md#L124-L126).
 
 ## HAB-C-F08 — resolved
 
