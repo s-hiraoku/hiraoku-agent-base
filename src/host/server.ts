@@ -1,11 +1,12 @@
 /** Explicit local composition. Import performs no IO, authentication or scheduling. */
-import {
-  HabEvents,
-  doorbellSecret,
-  operatorCallbackUrl,
-} from "../hab/events.ts";
-import { readDoorbellSecretFile } from "./doorbell-secret.ts";
+import { HabEvents } from "../hab/events.ts";
 import type { HabEventOptions, HabEventSource } from "../hab/events.ts";
+import {
+  buildDoorbellResolver,
+  prepareConfigDoorbells,
+  replacedConfigDoorbellAddresses,
+} from "./doorbells.ts";
+import type { ConfiguredDoorbellInput } from "./doorbells.ts";
 import type { Server } from "node:http";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -51,13 +52,7 @@ export interface HostServerOptions {
     /** MCP events for new mail on the agent endpoint (ADR-022). Absent means off. */
     events?: Omit<HabEventOptions, "store"> & {
       /** Operator-registered doorbells with their secrets already read (ADR-029). */
-      doorbells?: readonly { address: string; url: string; secret: string }[];
-      /** Retired with ADR-031 by ADR-032: still accepted in a config, never used. */
-      inbox_check?: {
-        interval_ms?: number;
-        max_rings?: number;
-        addresses?: Readonly<Record<string, number>>;
-      };
+      doorbells?: readonly ConfiguredDoorbellInput[];
     };
   };
   /** Independently verified individual mapping; no model-supplied agent name. */
@@ -317,13 +312,7 @@ export async function startHostServer(options: HostServerOptions) {
       )
         throw Error("invalid_host_ingress");
       const eventSource = source as HabEventSource;
-      // ADR-032 retired the ADR-031 inbox check; an old config's `inbox_check` is ignored.
-      const {
-        doorbells = [],
-        inbox_check: _retired,
-        ...eventOptions
-      } = ingress.events;
-      void _retired;
+      const { doorbells = [], ...eventOptions } = ingress.events;
       const agentIdOf = (service as { agentIdOf?: (a: string) => unknown })
         .agentIdOf;
       const idOf = (address: string) => {
@@ -333,72 +322,18 @@ export async function startHostServer(options: HostServerOptions) {
             : undefined;
         return typeof agentId === "string" ? agentId : undefined;
       };
-      // Config doorbells must name a live address, or the host does not start (ADR-029).
-      const fromConfig = doorbells.map((doorbell) => {
-        const agentId = idOf(doorbell.address);
-        if (!agentId) throw Error("unknown_doorbell_address");
-        return {
-          address: doorbell.address,
-          agent_id: agentId,
-          url: doorbell.url,
-          secret: doorbell.secret,
-        };
-      });
-      // Plan 3: doorbells added with `hab:admin doorbell` live in the events store and
-      // win over a config doorbell for the same agent. An unavailable secret pauses
-      // delivery for that registration, without switching to its configured fallback.
-      // Every config doorbell is checked at start, also one a registered doorbell
-      // replaces, so a bad config never starts and `doorbell remove` never falls back to it.
-      try {
-        for (const doorbell of fromConfig) {
-          operatorCallbackUrl(doorbell.url);
-          doorbellSecret(doorbell.secret);
-        }
-      } catch {
-        throw Error("invalid_doorbell");
-      }
-      // Resolved afresh every pass: a secret file that was missing for a while is
-      // picked up as soon as it is back.
-      const current = () => {
-        const registered = events!.registeredDoorbells();
-        const replaced = new Set(registered.map((row) => row.agent_id));
-        return [
-          ...fromConfig.filter((d) => !replaced.has(d.agent_id)),
-          ...registered.flatMap(
-            ({ agent_id, url: rawUrl, secret_file, added_at }) => {
-              if (!eventSource.addressOf(agent_id)) return [];
-              let url: string;
-              try {
-                url = operatorCallbackUrl(rawUrl).href;
-              } catch {
-                return [];
-              }
-              let secret: string | undefined;
-              try {
-                secret = doorbellSecret(readDoorbellSecretFile(secret_file));
-              } catch {
-                // The valid registration remains authoritative while its file is unavailable.
-              }
-              return [{ agent_id, url, secret, revision: added_at }];
-            },
-          ),
-        ];
-      };
+      const fromConfig = prepareConfigDoorbells(doorbells, idOf);
+      const current = buildDoorbellResolver(
+        fromConfig,
+        eventSource,
+        () => events!,
+      );
       events = new HabEvents(eventSource, {
         ...eventOptions,
         store: privateFile("events.sqlite"),
         doorbells: current,
       });
-      const registeredAtStart = new Set(
-        events.registeredDoorbells().map((row) => row.agent_id),
-      );
-      doorbellsReplaced = [
-        ...new Set(
-          fromConfig
-            .filter((d) => registeredAtStart.has(d.agent_id))
-            .map((d) => d.address),
-        ),
-      ];
+      doorbellsReplaced = replacedConfigDoorbellAddresses(fromConfig, events);
       try {
         events.configureStatic(current());
       } catch {
