@@ -7,6 +7,7 @@
 import { HAB_EVENT_NAME } from "../hab/events.ts";
 import { parseHabAddress } from "../hab/registry.ts";
 import { MessagingError } from "../messaging/delivery-service.ts";
+import type { PeekOptions } from "./contract.ts";
 import type { SessionPresence } from "./session-probe.ts";
 import { wakeableSleep, type WakeAnswer } from "./wake-listener.ts";
 
@@ -35,7 +36,9 @@ export interface SessionUnit {
   readonly label: string;
   readonly exclusive: Exclusive;
   readonly interval_ms: number;
-  check(): Promise<string[]>;
+  /** Optional (ADR-039): outbound long-poll seconds for hab_peek when > 0. */
+  readonly wait_secs?: number;
+  check(options?: PeekOptions): Promise<string[]>;
   /** Omitted when the product has no session probe. */
   presence?(): Promise<SessionPresence>;
   close(): void;
@@ -277,7 +280,9 @@ export async function runProduct(
     });
     const loop = async (unit: SessionUnit) => {
       const sleep = sleeps.get(unit)!;
+      const waitSecs = unit.wait_secs ?? 0;
       while (!stop.aborted) {
+        let immediateNext = false;
         try {
           const presence = await table.refreshPresence(
             unit,
@@ -287,16 +292,27 @@ export async function runProduct(
           if (presence) report(unit, { presence });
           if (table.mayPeek(unit)) {
             const started = performance.now();
-            const shown = await unit.check();
-            report(unit, {
-              shown,
-              duration_ms: Math.round(performance.now() - started),
+            const shown = await unit.check({
+              signal: stop,
+              ...(waitSecs > 0 ? { wait_secs: waitSecs } : {}),
             });
+            if (stop.aborted) break;
+            const duration_ms = Math.round(performance.now() - started);
+            report(unit, { shown, duration_ms });
+            // In long-poll mode, immediately start the next wait when HAB delivered mail or
+            // genuinely held the connection. If HAB returned empty right away (e.g. max_wait_ms: 0),
+            // fall back to sleeping interval_ms so we never busy-spin.
+            if (
+              waitSecs > 0 &&
+              (shown.length > 0 || duration_ms >= Math.min(1000, waitSecs * 500))
+            )
+              immediateNext = true;
           }
         } catch (error) {
+          if (stop.aborted) break;
           report(unit, { error });
         }
-        if (!stop.aborted) await sleep.sleep(unit.interval_ms);
+        if (!stop.aborted && !immediateNext) await sleep.sleep(unit.interval_ms);
       }
     };
     const outcomes = await Promise.allSettled([

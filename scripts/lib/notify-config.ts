@@ -19,11 +19,8 @@ import {
   ReceiptNotifier,
   SQLiteNotices,
   autoAcceptConfigSchema,
-  chatgptConnectorHandoff,
-  chatgptConnectorTarget,
   claudeCodeHandoff,
   claudeCodeTarget,
-  codexHandoff,
   codexQueueHandoff,
   antigravityHandoff,
   antigravityTarget,
@@ -132,35 +129,22 @@ export const configSchema = z.strictObject({
        */
       session_probe: commandSchema.optional(),
     }),
-    z
-      .strictObject({
-        type: z.literal("codex"),
-        path: z.string().min(1),
-        /** The Codex thread the user works in. */
-        thread_id: label,
-        /** Optional: the running app-server that serves the thread; without it, unsupported. */
-        app_server: z
-          .strictObject({
-            url: z.string().regex(/^wss?:\/\/[^\s]+$/),
-            token_file: z.string().min(1).optional(),
-            timeout_ms: z.number().int().min(1000).max(300_000).optional(),
-          })
-          .optional(),
-        /** Optional: a Codex app conversation, reached by `codex queue` through the daemon. */
-        queue: z
-          .strictObject({
-            codex_bin: z.string().refine(isAbsolute, "absolute codex_bin"),
-            daemon_socket: z
-              .string()
-              .refine(isAbsolute, "absolute daemon_socket"),
-          })
-          .optional(),
-        display_command: commandSchema.optional(),
-      })
-      .refine(
-        (codex) => !(codex.app_server && codex.queue),
-        "set app_server or queue, not both",
-      ),
+    z.strictObject({
+      type: z.literal("codex"),
+      path: z.string().min(1),
+      /** The Codex thread the user works in. */
+      thread_id: label,
+      /** Optional: a Codex app conversation, reached by `codex queue` through the daemon. */
+      queue: z
+        .strictObject({
+          codex_bin: z.string().refine(isAbsolute, "absolute codex_bin"),
+          daemon_socket: z
+            .string()
+            .refine(isAbsolute, "absolute daemon_socket"),
+        })
+        .optional(),
+      display_command: commandSchema.optional(),
+    }),
     z.strictObject({
       type: z.literal("antigravity"),
       path: z.string().min(1),
@@ -206,19 +190,15 @@ export const configSchema = z.strictObject({
       path: z.string().min(1),
       /** The Claude Code session (the status line's session_id). */
       session_id: label,
-      /** Optional: the hab-claude-channel socket; without it, unsupported. */
-      channel_socket: z.string().min(1).optional(),
-      display_command: commandSchema.optional(),
-    }),
-    z.strictObject({
-      type: z.literal("chatgpt-connector"),
-      path: z.string().min(1),
-      /** A label for the ChatGPT conversation or project, such as dots. */
-      conversation: label,
       display_command: commandSchema.optional(),
     }),
   ]),
   interval_ms: z.number().int().min(1000).max(3_600_000).default(15_000),
+  /**
+   * Optional (ADR-039): outbound long-poll seconds for hab_peek (0 to 25). Enables low-latency
+   * wakeup from a remote/cloud HAB host without opening any local webhook listener.
+   */
+  wait_secs: z.number().int().min(0).max(25).optional(),
   /**
    * ADR-032: listen on 127.0.0.1:`port` for HAB's doorbell (an operator-registered
    * loopback doorbell) and check at once. `interval_ms` stays as the backup. The
@@ -356,9 +336,6 @@ export const claudeBinding = (
   screen: Extract<ScreenConfig, { type: "claude-code" }>,
 ) => ({
   session_id: screen.session_id,
-  ...(screen.channel_socket
-    ? { channel_socket: expand(screen.channel_socket) }
-    : {}),
 });
 
 function configuredScreen(config: NotifyConfig): AgentScreen {
@@ -378,19 +355,7 @@ function configuredScreen(config: NotifyConfig): AgentScreen {
         screen.handoff ? { handoff: screen.handoff } : {},
       );
     case "codex": {
-      const binding = {
-        thread_id: screen.thread_id,
-        ...(screen.app_server
-          ? {
-              app_server: {
-                ...screen.app_server,
-                ...(screen.app_server.token_file
-                  ? { token_file: expand(screen.app_server.token_file) }
-                  : {}),
-              },
-            }
-          : {}),
-      };
+      const binding = { thread_id: screen.thread_id };
       const queue = screen.queue && {
         codex_bin: resolve(screen.queue.codex_bin),
         daemon_socket: resolve(screen.queue.daemon_socket),
@@ -398,13 +363,12 @@ function configuredScreen(config: NotifyConfig): AgentScreen {
       return new ProductScreen({
         path,
         target: codexTarget(binding),
-        handoff_capability:
-          screen.app_server || queue ? "bound-session" : "unsupported",
+        handoff_capability: queue ? "bound-session" : "unsupported",
         ...display,
         handoff: (message) =>
           queue
             ? codexQueueHandoff({ ...binding, queue }, message)
-            : codexHandoff(binding, message),
+            : Promise.resolve("unsupported"),
       });
     }
     case "antigravity": {
@@ -454,13 +418,6 @@ function configuredScreen(config: NotifyConfig): AgentScreen {
         handoff: (message) => claudeCodeHandoff(binding, message),
       });
     }
-    case "chatgpt-connector":
-      return new ProductScreen({
-        path,
-        target: chatgptConnectorTarget(screen),
-        ...display,
-        handoff: chatgptConnectorHandoff,
-      });
   }
 }
 
@@ -517,12 +474,10 @@ export function boundScreen(config: NotifyConfig): AgentScreen {
   // the app, the real path of the spool its relay reads.
   const connection = JSON.stringify([
     config.hab_url.replace(/\/+$/, ""),
-    product.type === "codex"
-      ? product.queue
-        ? `unix://${resolve(product.queue.daemon_socket)}`
-        : (product.app_server?.url ?? null)
+    product.type === "codex" && product.queue
+      ? `unix://${resolve(product.queue.daemon_socket)}`
       : null,
-    product.type === "claude-code" ? (product.channel_socket ?? null) : null,
+    null,
     ...(product.type === "antigravity"
       ? [
           product.cli

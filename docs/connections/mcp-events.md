@@ -206,12 +206,13 @@ host設定の`ingress.events.doorbells`も、今までどおり読みます（�
 - 改名後の猶予期間中の旧アドレスも同じ相手として扱い、同じく断ります。
 - 未読のメールはそのまま残り、7 日で期限切れになります（今は消さず、不達の知らせも送りません）。
 
-## 製品側の定期確認と遅れの表示（ADR-032）
+## 製品側の定期確認と遅れの表示（ADR-032 / ADR-038）
 
 HAB から時間で呼び鈴を鳴らす定期確認（ADR-031）は、ADR-032 でやめました。呼び鈴は新着で 1 回、
-読まれなければ 5 分後にもう 1 回（ADR-027）だけ鳴ります。古い設定に`ingress.events.inbox_check`が
-残っていても host は起動し、起動時の`ready`の行に`"ignored_config":["ingress.events.inbox_check"]`と
-1 回だけ出します。
+読まれなければ 5 分後にもう 1 回（ADR-027）だけ鳴ります。ADR-038 以降、古い設定に
+`ingress.events.inbox_check` が残っていると host は `config_invalid`（`fields: ["ingress.events.inbox_check"]`）で
+起動を拒否します。デプロイ前に `service.local.json` のバックアップを取り、
+`ingress.events.inbox_check` を削除してから host の起動を確認してください。
 
 決まった間隔で受信箱を見るのは製品の側です。運用者は、その製品の受け方を台帳に書きます。
 

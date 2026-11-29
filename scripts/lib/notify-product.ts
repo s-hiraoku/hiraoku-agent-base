@@ -44,8 +44,14 @@ import { createNotifyCheckLog } from "./notify-check-log.ts";
 
 type Wake = NonNullable<NotifyConfig["wake"]>;
 
+/** Default outbound long-poll window when a product runs without a loopback wake listener (ADR-039). */
+const DEFAULT_LONG_POLL_SECS = 20;
+
 const productSchema = z.strictObject({
-  wake: configSchema.shape.wake.unwrap(),
+  /** Optional (ADR-039): loopback doorbell for local HAB hosts; omit for cloud long-poll. */
+  wake: configSchema.shape.wake,
+  /** Optional (ADR-039): default hab_peek wait_secs (0 to 25) for sessions in sessions_dir. */
+  wait_secs: z.number().int().min(0).max(25).optional(),
   sessions_dir: z.string().min(1),
 });
 
@@ -54,12 +60,14 @@ type AddressedSession = StandaloneSession & { as_address: string };
 
 type Product =
   | {
-      readonly wake: Wake;
+      readonly wake: Wake | undefined;
+      readonly wait_secs: number | undefined;
       readonly sessions: readonly AddressedSession[];
       readonly single?: undefined;
     }
   | {
       readonly wake: Wake | undefined;
+      readonly wait_secs: undefined;
       readonly sessions: readonly [StandaloneSession];
       readonly single: true;
     };
@@ -103,6 +111,9 @@ export function readProduct(path: string): Product {
   files.sort();
   return {
     wake: product.wake,
+    wait_secs:
+      product.wait_secs ??
+      (product.wake === undefined ? DEFAULT_LONG_POLL_SECS : undefined),
     sessions: files.map((name) =>
       sessionConfig(
         readJson(join(dir, name), configSchema, "invalid_session_config"),
@@ -114,7 +125,7 @@ export function readProduct(path: string): Product {
 
 export function productOfOne(config: NotifyConfig): Product {
   const { wake, ...session } = config;
-  return { wake, sessions: [session], single: true };
+  return { wake, wait_secs: undefined, sessions: [session], single: true };
 }
 
 /** The ledger's session name is the product's own conversation ID, never a new field. */
@@ -129,8 +140,6 @@ export function sessionLabel(config: StandaloneSession): string {
     case "antigravity":
     case "antigravity-desktop":
       return screen.conversation_id;
-    case "chatgpt-connector":
-      return screen.conversation;
     case "jsonl":
       return screen.target;
   }
@@ -213,10 +222,12 @@ function unitOf(
   config: StandaloneSession,
   token: TokenSource,
   single: boolean,
+  defaultWaitSecs: number | undefined,
 ): SessionUnit {
   const screen = boundScreen(config);
   const { notifier, store } = createNotifier(config, screen, token);
   const presence = presenceOf(config, single);
+  const wait_secs = config.wait_secs ?? defaultWaitSecs;
   return {
     address: single ? undefined : address(config.as_address),
     label: sessionLabel(config),
@@ -226,7 +237,8 @@ function unitOf(
       binding: screen.target,
     },
     interval_ms: config.interval_ms,
-    check: () => notifier.check(),
+    ...(wait_secs !== undefined && wait_secs > 0 ? { wait_secs } : {}),
+    check: (options) => notifier.check(options),
     ...(presence ? { presence } : {}),
     close: () => store.close(),
   };
@@ -245,7 +257,10 @@ export function openProduct(product: Product): OpenProduct {
   const single = product.single === true;
   try {
     for (const config of product.sessions)
-      configs.set(unitOf(config, token(config), single), config);
+      configs.set(
+        unitOf(config, token(config), single, product.wait_secs),
+        config,
+      );
     const members = [...configs.keys()];
     return {
       wake: product.wake,

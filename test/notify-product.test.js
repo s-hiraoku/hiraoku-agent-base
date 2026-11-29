@@ -372,3 +372,77 @@ test("a failing unit keeps failing on its own while the other keeps checking", a
   await running;
   assert.ok(errors.every((label) => label === "conv-a"));
 });
+
+test("product config without wake runs in outbound long-poll mode (ADR-039)", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "hab-notify-longpoll-product-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const sessions = join(dir, "sessions.d");
+  mkdirSync(sessions);
+  const product = join(dir, "cloud.product.json");
+  writeFileSync(
+    product,
+    JSON.stringify({
+      sessions_dir: sessions,
+      wait_secs: 2,
+    }),
+  );
+  writeFileSync(
+    join(sessions, "alpha.json"),
+    JSON.stringify({
+      hab_url: "https://hab.example/mcp",
+      agent_id: "agent-alpha",
+      as_address: "alpha@hermes.hab",
+      token: { env: TOKEN_ENV },
+      store: join(dir, "alpha.sqlite"),
+      screen: {
+        type: "jsonl",
+        path: join(dir, "alpha.jsonl"),
+        target: "hermes-desktop:conv-alpha",
+      },
+      interval_ms: 60_000,
+    }),
+  );
+  const { openProduct, readProduct } = await import(
+    "../scripts/lib/notify-product.ts"
+  );
+  const loaded = readProduct(product);
+  assert.equal(loaded.wake, undefined);
+  assert.equal(loaded.wait_secs, 2);
+  const opened = openProduct(loaded);
+  assert.equal(opened.wake, undefined);
+  assert.equal(opened.table.units[0].wait_secs, 2);
+  opened.table.units[0].close();
+
+  // Default wait_secs when both wake and wait_secs are omitted is 20s.
+  writeFileSync(product, JSON.stringify({ sessions_dir: sessions }));
+  assert.equal(readProduct(product).wait_secs, 20);
+
+  // runProduct passes wait_secs & AbortSignal and stops promptly without sleeping interval_ms.
+  const calls = [];
+  const unit = {
+    ...fakeUnit("lp", async (opts) => {
+      calls.push({ wait_secs: opts?.wait_secs, hasSignal: !!opts?.signal });
+      if (calls.length === 1) return ["m1"];
+      return await new Promise((_resolve, reject) => {
+        opts.signal.addEventListener(
+          "abort",
+          () => reject(new Error("aborted")),
+          { once: true },
+        );
+      });
+    }),
+    wait_secs: 5,
+    interval_ms: 60_000,
+  };
+  const stop = new AbortController();
+  const started = Date.now();
+  const running = runProduct(SessionTable.of([unit]), { stop: stop.signal });
+  await until(() => calls.length === 2);
+  stop.abort();
+  await running;
+  assert.ok(Date.now() - started < 2000);
+  assert.deepEqual(calls, [
+    { wait_secs: 5, hasSignal: true },
+    { wait_secs: 5, hasSignal: true },
+  ]);
+});

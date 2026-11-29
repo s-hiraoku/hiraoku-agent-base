@@ -17,6 +17,7 @@ import {
   ReceiptNotifier,
   SQLiteNotices,
 } from "../src/agent-notify/index.ts";
+import { FULL_RESCAN_MS } from "../src/agent-notify/notifier.ts";
 import { HabHttpGateway } from "../src/hab/http.ts";
 import { fixture } from "./hab-registry-fixtures.js";
 import { limits, policy, request, decode } from "./mcp-http-fixtures.js";
@@ -643,4 +644,46 @@ test("a decline interrupted before HAB marked it read is finished on a later che
   assert.deepEqual(f.calls.readKeys, ["sender-a/m1"]);
   assert.deepEqual(f.calls.reports.at(-1), ["m1", "declined"]);
   assert.deepEqual(f.calls.handoff, []);
+});
+
+test("long-poll checks rescan from the start so mail returned from a lease behind the cursor is shown", async (t) => {
+  // ADR-039: a message another client held under a poll lease returns to pending with its
+  // original position, behind this notifier's saved cursor. A periodic full scan finds it.
+  let clock = Date.now();
+  const f = setup(t, { now: () => clock });
+  const m1 = { ...message("m1"), seq: 1 };
+  const m2 = { ...message("m2"), seq: 2 };
+  const waits = [];
+  // Cursor is the position of the last returned message, as HAB's accepted_at order.
+  f.hab.unread = [m2]; // m1 is leased by another client: not pending, so not offered.
+  f.hab.peek = async (limit, after, options) => {
+    waits.push([after, options?.wait_secs]);
+    const from = after === undefined ? 0 : Number(after);
+    const messages = f.hab.unread
+      .filter((m) => m.seq > from)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, limit);
+    return {
+      messages,
+      next_cursor: messages.length ? String(messages.at(-1).seq) : null,
+    };
+  };
+  const n = f.make();
+  assert.deepEqual(await n.check({ wait_secs: 5 }), ["m2"]);
+  // The lease ends unacknowledged: m1 is pending again, behind the saved cursor "2".
+  f.hab.unread = [m1, m2];
+  clock += 1000;
+  waits.length = 0;
+  assert.deepEqual(await n.check({ wait_secs: 5 }), []);
+  assert.deepEqual(waits, [["2", 5]]);
+  clock += FULL_RESCAN_MS;
+  waits.length = 0;
+  assert.deepEqual(await n.check({ wait_secs: 5 }), ["m1"]);
+  assert.equal(waits[0][0], undefined);
+  assert.deepEqual(f.calls.shown, ["m2", "m1"]);
+  // Right after a full scan, checks continue from the cursor again.
+  clock += 1000;
+  waits.length = 0;
+  assert.deepEqual(await n.check({ wait_secs: 5 }), []);
+  assert.deepEqual(waits, [["2", 5]]);
 });
