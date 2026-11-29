@@ -1181,7 +1181,7 @@ test("a hook product address with no doorbell is doorbell_missing (ADR-032)", as
   assert.deepEqual(missing(), []);
 });
 
-test("an old config's inbox_check still starts the host and is named once as ignored (ADR-032)", async (t) => {
+test("retired inbox_check in ingress.events is rejected at host start (ADR-038)", async (t) => {
   const oauth = await oauthFixture(true);
   const f = await fixture(t);
   f.config.ingress = {
@@ -1192,9 +1192,11 @@ test("an old config's inbox_check still starts the host and is named once as ign
     events: { inbox_check: { interval_ms: 600_000 } },
   };
   f.write("service.local.json", f.config);
-  const host = await startHost(f.configPath);
-  t.after(() => host.close());
-  assert.deepEqual(host.ignored_config, ["ingress.events.inbox_check"]);
+  await assert.rejects(startHost(f.configPath), (error) => {
+    assert.equal(error.reason, "config_invalid");
+    assert.deepEqual(error.fields, ["ingress.events.inbox_check"]);
+    return true;
+  });
 });
 
 test("a provisional session follows a rename, and a start corrects one named after an old address (ADR-032)", async (t) => {

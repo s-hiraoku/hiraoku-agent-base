@@ -283,6 +283,15 @@
 - **設計検証の更新。** `verification/design/checks/communication-boundary.mjs` は移動後の 3 モジュールを通信・コア境界の対象へ更新した。`verification/design/checks/mcp-durable-roundtrip.mjs` と `assert-automated.mjs` は、クライアント側 `SQLiteInbox` ではなく、実ループバックの `/mcp/delivery`（`hab_resolve`・`hab_submit` 同 ID 再送・`hab_poll`・`hab_ack` 同 ID 再送・`hab_status`）＋独立読み取り専用 SQLite 検証＋メール型 `/mcp`（`hab_send`・`hab_inbox`・7 日再読・`hab_status`）の往復を検証する形へ更新した。
 - **変わらないこと。** `/mcp` と `/mcp/delivery` の 2 カタログ、SQLite 配送ストア（`delivery.sqlite`）の単一トランザクション永続化・idempotency・lease fencing、認証グループと Registry 認可、受信側の判断・承認分離（ADR-015）は変更しない。
 
+## ADR-038 / 採用：`src/hab/events.ts` を 4 モジュールへ分割し、退役済み `inbox_check` 互換と未使用テーブルを撤去する
+
+2026-11-29 JST、owner判断。約 1,600 行の単一ファイル `src/hab/events.ts` に Webhook 署名・SSRF 防御、SQLite 永続化、配信スケジューラ、診断・リマインダ投影が混在しており、また `src/host/server.ts` に静的設定と台帳の呼び鈴解決ロジックが直接埋め込まれていた。今後のクラウド移行や受信方式の拡張に備え、責務ごとにモジュールを分離し、ADR-032 で退役した `inbox_check` の残骸を整理する。
+
+- **4 モジュールへの分割。** `src/hab/events.ts` は公開バレルのみとし、実装を `src/hab/events/webhook.ts`（署名・秘密検証・SSRF 防御・HTTPS/loopback 送信）、`src/hab/events/store.ts`（`events.sqlite` の永続ストア）、`src/hab/events/diagnostics.ts`（`readDoorbells`・在席導出・`InboxReminder` 投影）、`src/hab/events/dispatcher.ts`（`HabEvents` 購読管理と配信ループ）の 4 つへ分割した。
+- **呼び鈴解決の分離。** `src/host/server.ts` に直書きされていた設定呼び鈴と `hab_event_doorbells` 台帳の検証・合成ロジックを `src/host/doorbells.ts` へ抽出した。
+- **退役済み `inbox_check` の撤去。** `events.sqlite` の未使用テーブル `hab_event_checks` 作成・削除クエリと `#ring` の `check-*` 分岐を削除した。また `src/host/config.ts`・`server.ts`・`start.ts` から退役済み `ingress.events.inbox_check` の無視互換を外し、古い設定に `inbox_check` が残っている場合は `config_invalid`（`fields: ["ingress.events.inbox_check"]`）で明示的に起動を拒否する。
+- **変わらないこと。** 公開エクスポート（`src/hab/events.ts`）、Standard Webhooks 署名・SSRF 防御、スリープ寿命延長（ADR-024）、鳴らし直し（ADR-027）、静かな時間（ADR-030）、`410 session_gone` 不在判定（ADR-032）、在席導出（ADR-034）の振る舞いは変更しない。
+
 ## 次に決める内容
 
 1. Hub外部resource URLとdiscovery route。既存MCPのclient/認証を確認し、既存routeへの干渉がない案を承認する。

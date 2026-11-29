@@ -523,12 +523,8 @@ test("ingress events refuse an unanswered threshold outside its bounds (ADR-027)
     // ADR-032: 1 to 20 session_gone answers before an address is absent.
     { absent_after: 0 },
     { absent_after: 21 },
-    // ADR-031: 0 or one minute to one day, per address only for valid addresses.
-    { inbox_check: { interval_ms: 59_999 } },
-    { inbox_check: { interval_ms: 86_400_001 } },
-    { inbox_check: { max_rings: 0 } },
-    { inbox_check: { addresses: { "not an address": 0 } } },
-    { inbox_check: { every: 1 } },
+    // ADR-038: retired inbox_check section is rejected by strict config validation.
+    { inbox_check: { interval_ms: 600_000 } },
   ]) {
     f.write("service.local.json", {
       ...f.config,

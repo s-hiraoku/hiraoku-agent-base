@@ -70,8 +70,6 @@ async function setup(t, options = {}) {
   const events = new HabEvents(f.hab, {
     store: temp(t),
     post: h.post,
-    // The ADR-031 inbox check is off unless a test is about it.
-    inbox_check_ms: 0,
     // ADR-032 spacing has its own test; elsewhere each gone answer counts.
     absent_spacing_ms: 0,
     ...(typeof options.events === "function"

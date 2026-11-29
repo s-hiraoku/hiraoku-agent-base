@@ -9,7 +9,7 @@ HAB は、エージェント同士がメッセージをやり取りするため�
 | 部品 | 場所 | 役割 |
 | --- | --- | --- |
 | メッセージ契約 | `src/messaging` | message の形、`DeliveryService` interface、ツールの error code |
-| Registry・MCP クライアント | `src/hab` | アドレス → 不変の `agent_id`、認証グループ、操作権限、停止・失効、改名（v3）、配送 MCP クライアント（`delivery-mcp-client.ts`・`mcp-client.ts`・`authentication-recovery.ts`） |
+| Registry・MCP クライアント・呼び鈴 | `src/hab` | アドレス → 不変の `agent_id`、認証グループ、操作権限、停止・失効、改名（v3）、配送 MCP クライアント（`delivery-mcp-client.ts`・`mcp-client.ts`・`authentication-recovery.ts`）、MCP イベント・呼び鈴エンジン（`src/hab/events/{webhook,store,diagnostics,dispatcher}.ts`） |
 | host | `src/host` | 唯一のサーバー。設定・二重起動ロック（`sqlite-host-owner.ts`）・HTTP 入口・監査・管理 CLI・MCP server（`src/host/mcp`） |
 | 配送 | `src/delivery` | host の状態ディレクトリにある 1 つの SQLite ファイルで受付・lease・ACK・状態照会（[配送 store](delivery-store.md)） |
 | 受信通知アダプタ | `src/agent-notify` | 任意のローカル受信通知・カード表示・承認後引渡し（[receiver](receiver/arrival-notifier.md)） |

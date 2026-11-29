@@ -31,11 +31,6 @@ const operatorBearer = z.strictObject({
   version: z.literal(1),
   bearer: z.string().regex(/^[a-f0-9]{64}$(?![\s\S])/i),
 });
-/** An inbox check interval (ADR-031): 0 is off, otherwise one minute to one day. */
-const checkInterval = z.union([
-  z.literal(0),
-  z.number().int().min(60_000).max(86_400_000),
-]);
 const keys = z.strictObject({
   version: z.literal(1),
   registry_fingerprint_key: z.string().regex(/^[a-f0-9]{64}$(?![\s\S])/),
@@ -81,20 +76,6 @@ const schema = z.strictObject({
           absent_after: z.number().int().min(1).max(20).optional(),
           /** ADR-032: a session_gone answer sooner than this after the last counted one is not counted again. */
           absent_spacing_ms: z.number().int().min(0).max(3_600_000).optional(),
-          /**
-           * Inbox check (ADR-031): while mail waits unread, ring the live doorbell again
-           * every `interval_ms` (default 10 minutes, 0 off), per address if listed.
-           */
-          inbox_check: z
-            .strictObject({
-              interval_ms: checkInterval.optional(),
-              max_rings: z.number().int().min(1).max(1008).optional(),
-              addresses: z
-                .record(address, checkInterval)
-                .refine((value) => Object.keys(value).length <= 64)
-                .optional(),
-            })
-            .optional(),
           /**
            * Operator-registered doorbells (ADR-029): ring this public HTTPS URL when mail
            * arrives for the address. The secret (`whsec_…` signs, anything else is sent as a
