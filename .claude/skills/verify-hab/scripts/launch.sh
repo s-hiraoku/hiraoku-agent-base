@@ -4,7 +4,9 @@
 # Ready = "HAB_VERIFY_READY <url>" in <run-dir>/evidence/stack.log AND doctor passes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); . "$here/_node.sh"
+case "$1" in *[[:space:]]*) echo "run_dir_whitespace: pick a run dir without spaces" >&2; exit 2 ;; esac
 mkdir -p "$1/evidence"; run=$(cd "$1" && pwd -P)
+case "$run" in *[[:space:]]*) echo "run_dir_whitespace: $run resolves to a path with spaces" >&2; exit 2 ;; esac
 if [ -f "$run/instance/stack.pid" ] && kill -0 "$(cat "$run/instance/stack.pid")" 2>/dev/null; then
   echo "already_running pid=$(cat "$run/instance/stack.pid")" >&2; exit 4
 fi

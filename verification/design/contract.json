@@ -160,7 +160,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/SKILL.md",
-      "sha256": "fe8db562840f942416d3d01db0fcca5e532beeb20eff01e41ea831e0e3ea8b68",
+      "sha256": "1695110b952f753cf4d2196ca29c5b45d49c43075f5e595d5c782ec0cd36dc97",
       "role": "normative",
       "review": "reviewed",
       "summary": "Existing HAB-specific verification procedure: actual HAB MCP HTTP over the SQLite delivery store (delivery.sqlite) with no broker process, synthetic enrolled identities, terminal enrollment, the shipped configured host (deny-all without credentials), owned run directory, evidence capture and pid-checked cleanup. The retired fixed-port Task Hub entry is gone. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -3623,7 +3623,7 @@
           "path": ".claude/skills/verify-hab/SKILL.md",
           "start": 101,
           "end": 108,
-          "excerpt_sha256": "a713f3d9a222c8cea6257cfe452b3cf1a66d89356059a40e508141c4e07ea7c6"
+          "excerpt_sha256": "5b57f8e2d225608081ec45f5aa80acd9ddc9a1ad850f5eb39358a9588d0888eb"
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",

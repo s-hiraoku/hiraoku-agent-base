@@ -51,6 +51,12 @@ if (!runArg) {
   process.stderr.write("usage: node stack.mjs <run-dir> [port]\n");
   process.exit(2);
 }
+// doctor.sh and cleanup.sh find this process by the run-dir argument in its command
+// line, which ps prints space-joined: a run dir with whitespace could not be matched.
+if (/\s/.test(runArg) || /\s/.test(resolve(runArg))) {
+  process.stderr.write("run_dir_whitespace: pick a run dir without spaces\n");
+  process.exit(2);
+}
 const rawRun = resolve(runArg);
 mkdirSync(rawRun, { recursive: true, mode: 0o700 });
 const run = realpathSync(rawRun),

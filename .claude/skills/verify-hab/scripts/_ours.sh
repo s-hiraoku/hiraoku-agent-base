@@ -2,6 +2,7 @@
 # True when <pid> is alive and runs stack.mjs with a run-dir argument that resolves to the
 # same physical directory, whatever form either side was given in (/tmp vs /private/tmp on
 # macOS, a symlinked dir, or a path relative to the process's own working directory).
+# stack.mjs refuses a run dir with whitespace, so the argument ends at the first space.
 is_our_stack() {
   local pid=$1 want=$2 cmd arg cwd
   kill -0 "$pid" 2>/dev/null || return 1
