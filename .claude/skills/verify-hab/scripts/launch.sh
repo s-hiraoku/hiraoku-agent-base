@@ -4,7 +4,7 @@
 # Ready = "HAB_VERIFY_READY <url>" in <run-dir>/evidence/stack.log AND doctor passes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); . "$here/_node.sh"
-mkdir -p "$1/evidence"; run=$(cd "$1" && pwd)
+mkdir -p "$1/evidence"; run=$(cd "$1" && pwd -P)
 if [ -f "$run/instance/stack.pid" ] && kill -0 "$(cat "$run/instance/stack.pid")" 2>/dev/null; then
   echo "already_running pid=$(cat "$run/instance/stack.pid")" >&2; exit 4
 fi

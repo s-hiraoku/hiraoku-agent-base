@@ -2,7 +2,7 @@
 # Read-only: is this verify-hab instance worth driving? Writes nothing.
 # Usage: doctor.sh <run-dir>
 set -uo pipefail
-run=$(cd "$1" && pwd); state="$run/instance/state.json"; ok=1
+run=$(cd "$1" && pwd -P); state="$run/instance/state.json"; ok=1
 fail() { echo "FAIL $*"; ok=0; }
 [ -f "$state" ] || { echo "FAIL no state.json (not launched or cleaned up)"; exit 1; }
 pid=$(cat "$run/instance/stack.pid" 2>/dev/null || true); url=$(jq -r .url "$state"); port=$(jq -r .port "$state")

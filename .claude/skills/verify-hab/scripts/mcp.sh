@@ -8,7 +8,7 @@
 # Saves request + response under <run-dir>/evidence/NNN-<agent>-<tool>.{req,res}
 # and prints the response body (JSON-RPC envelope). Exit 0 on any HTTP answer.
 set -euo pipefail
-run=$(cd "$1" && pwd); agent=$2; tool=$3; args=${4:-'{}'}
+run=$(cd "$1" && pwd -P); agent=$2; tool=$3; args=${4:-'{}'}
 state="$run/instance/state.json"
 [ -f "$state" ] || { echo "no_state: run launch first ($state)" >&2; exit 2; }
 case "$tool" in hab_submit|hab_poll|hab_ack|hab_resolve|hab_peek|hab_mark_read) catalog=delivery ;; *) catalog=${HAB_CATALOG:-agent} ;; esac

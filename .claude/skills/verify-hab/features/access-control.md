@@ -12,7 +12,7 @@ Every host call must carry a bearer that maps to a verified, active agent connec
 
 ## How to get to it (user POV)
 
-- Any `POST /mcp` call: `tools/list` or `tools/call` for any `hab_*` tool.
+- Any `POST /mcp` call (agent tools: `hab_send`, `hab_inbox`, `hab_reply`, `hab_status`, optional `hab_discover`) or `POST /mcp/delivery` call (delivery tools: `hab_resolve`, `hab_submit`, `hab_status`, `hab_poll`, `hab_ack`, `hab_peek`, `hab_mark_read`), plus `tools/list` on either endpoint.
 
 ## Driving it with verify-hab
 
@@ -20,11 +20,11 @@ Preconditions:
 
 - Baseline run, doctor OK.
 
-- **No token.** Run `$S/mcp.sh "$RUN" none tools/list` and `$S/mcp.sh "$RUN" none hab_poll`. Both print `HTTP 401`; the saved `.headers` file has `www-authenticate: Bearer`.
-- **Unknown token.** Run `$S/mcp.sh "$RUN" BAD tools/list`. `HTTP 401`. `grep auth_denied "$RUN/evidence/audit.jsonl"` shows `bearer_missing` and `credential_rejected`. Each accepted request also writes an `authenticated` line whose `connection` is the registered connection ID (`verify-a`, `verify-b`, …), never the token.
-- **Known token.** Run `$S/mcp.sh "$RUN" a tools/list`. `HTTP 200` with exactly the agent catalog `hab_inbox, hab_reply, hab_send, hab_status`. Run `HAB_CATALOG=delivery $S/mcp.sh "$RUN" a tools/list`: the same token lists exactly `hab_ack, hab_mark_read, hab_peek, hab_poll, hab_resolve, hab_status, hab_submit` at `/mcp/delivery`.
-- **Method codes.** After the known-token calls, `grep '"category":"method"' "$RUN/evidence/audit.jsonl"` shows `tools_list` and `tools_call`. POST `{"jsonrpc":"2.0","id":9,"method":"prompts/list","params":{}}` with `Bearer verify-a` to the stack URL: HTTP 405, a `method` line `prompts_list`, then `resource_rejected` on the same correlation. A made-up method such as `x-private/probe` is recorded as `other` and the string does not appear in `audit.jsonl`.
-- **Proof.** Keep the three `.res`/`.headers` pairs. Run `node $S/inspect.mjs "$RUN" after-auth`: no `messages` and no `delivery_audit` rows were created by the refused calls.
+- **No token & malformed token.** Run `$S/mcp.sh "$RUN" none tools/list` and `$S/mcp.sh "$RUN" none hab_poll`; both print `HTTP 401` and the saved `.headers` file has `www-authenticate: Bearer`. Also send a non-Bearer header: `curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$(jq -r .url "$RUN/instance/state.json")" -H 'Content-Type: application/json' -H 'Authorization: Basic dGVzdA==' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'` → `401`.
+- **Unknown token.** Run `$S/mcp.sh "$RUN" BAD tools/list`. `HTTP 401`. `grep auth_denied "$RUN/evidence/audit.jsonl"` shows `bearer_missing`, `bearer_malformed`, and `credential_rejected`. Each accepted request also writes an `authenticated` line whose `connection` is the registered connection ID (`verify-a`, `verify-b`, …), never the token.
+- **Known token.** Run `$S/mcp.sh "$RUN" a tools/list` (`HTTP 200`, agent catalog `hab_inbox, hab_reply, hab_send, hab_status`), `HAB_CATALOG=delivery $S/mcp.sh "$RUN" a tools/list` (`HTTP 200`, 7 delivery tools at `/mcp/delivery`), and an authenticated tool call `$S/mcp.sh "$RUN" a hab_inbox '{}'` (`HTTP 200`).
+- **Method codes.** After those calls, `grep '"category":"method"' "$RUN/evidence/audit.jsonl"` shows both `tools_list` and `tools_call`. POST `{"jsonrpc":"2.0","id":9,"method":"prompts/list","params":{}}` with `Bearer verify-a` to the stack URL: HTTP 405, a `method` line `prompts_list`, then one `resource_rejected` on the same correlation. A made-up method such as `x-private/probe` is recorded as `other` and the string does not appear in `audit.jsonl`.
+- **Proof.** Keep the saved `.res`/`.headers` files from the calls above. Run `node $S/inspect.mjs "$RUN" after-auth`: no `messages` and no `delivery_audit` rows were created by the refused calls.
 
 ## Gotchas
 

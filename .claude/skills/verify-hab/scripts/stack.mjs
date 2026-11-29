@@ -26,6 +26,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -50,7 +51,9 @@ if (!runArg) {
   process.stderr.write("usage: node stack.mjs <run-dir> [port]\n");
   process.exit(2);
 }
-const run = resolve(runArg),
+const rawRun = resolve(runArg);
+mkdirSync(rawRun, { recursive: true, mode: 0o700 });
+const run = realpathSync(rawRun),
   instance = join(run, "instance"),
   evidence = join(run, "evidence");
 mkdirSync(instance, { recursive: true, mode: 0o700 });

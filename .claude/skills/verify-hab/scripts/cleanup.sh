@@ -3,7 +3,7 @@
 # <run-dir>/instance. <run-dir>/evidence is always kept.
 # Usage: cleanup.sh <run-dir> [--stop-only]   (--stop-only keeps instance DBs for a restart test)
 set -uo pipefail
-run=$(cd "$1" && pwd); pidf="$run/instance/stack.pid"
+run=$(cd "$1" && pwd -P); pidf="$run/instance/stack.pid"
 if [ -f "$pidf" ]; then
   pid=$(cat "$pidf")
   if kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -qF "stack.mjs $run"; then
