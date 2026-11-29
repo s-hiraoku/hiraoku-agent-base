@@ -292,6 +292,16 @@
 - **退役済み `inbox_check` の撤去。** `events.sqlite` の未使用テーブル `hab_event_checks` 作成・削除クエリと `#ring` の `check-*` 分岐を削除した。また `src/host/config.ts`・`server.ts`・`start.ts` から退役済み `ingress.events.inbox_check` の無視互換を外し、古い設定に `inbox_check` が残っている場合は `config_invalid`（`fields: ["ingress.events.inbox_check"]`）で明示的に起動を拒否する。
 - **変わらないこと。** 公開エクスポート（`src/hab/events.ts`）、Standard Webhooks 署名・SSRF 防御、スリープ寿命延長（ADR-024）、鳴らし直し（ADR-027）、静かな時間（ADR-030）、`410 session_gone` 不在判定（ADR-032）、在席導出（ADR-034）の振る舞いは変更しない。
 
+## ADR-039 / 採用：`hab_peek` に外向き Long-poll（`wait_secs`）を追加し、未稼働の画面アダプタを撤去して `hab:notify` を整理する
+
+2026-11-29 JST、owner判断。HAB Host をクラウドへ移行する前提では、クラウド上の Host から手元の Mac にある `127.0.0.1` 呼び鈴受け口（`wake-listener.ts`）へは接続できない。また `src/agent-notify/` には実機で動作しない画面アダプタが 3 系統残っており、`scripts/hab-notify.ts` にローカル IPC と CLI が混在していた。ローカル側のポート公開なしにクラウド HAB Host から低遅延で新着を受け取れるようにするため、以下を採用する。
+
+- **`hab_peek(wait_secs)` 外向き Long-poll。** `/mcp/delivery` の `hab_peek` に任意の `wait_secs`（整数 0〜60 秒）を追加し、既存の `InboxArrivals`（`src/hab/inbox-wait.ts`）と `McpHttpGateway` の有界 hold（`max_wait_ms`、既定 25 秒）を共有する。`InboxArrivals` は `(agent_id, channel)`（`"inbox"` と `"peek"`）ごとに待機を管理し、エージェント自身の `hab_inbox(wait_secs)` と通知アダプタの `hab_peek(wait_secs)` が互いに追い出さないようにした。
+- **通知アダプタのカーソル待機と即時終了。** `DeliveryMcpClient`・`HabNotifierClient` に `AbortSignal` 伝播を追加し、`SIGTERM`/`SIGINT` で待機中リクエストを即時中断できるようにした。`ReceiptNotifier.check({ wait_secs, signal })` は既知の最新未読カーソル以降を待機し、未選択の既存未読メールがあっても空回りせず次の新着で即時起床する。`product.json` では `wake` を任意とし、`wake` を省略したクラウド向け構成では既定 `wait_secs: 20` の外向き Long-poll で動作する（ローカル Mac Host 移行期間中の既存 `wake` 設定は引き続き利用可能だが、クラウド運用では非推奨）。
+- **未稼働の画面アダプタ撤去。** 実機で動作しない `src/agent-notify/chatgpt-connector.ts`、`src/agent-notify/claude-channel.ts`＋`scripts/hab-claude-channel.ts`（`channel_socket`）、および `src/agent-notify/codex.ts` の WebSocket `app_server` 経路を撤去した。現役の `hermes-desktop`、`codex`（`queue` / 表示専用）、`claude-code`（`statusline`）、`antigravity`、`antigravity-desktop`、`jsonl` と既存ストアの `binding_id` タプル形式は維持する。
+- **CLI の分割。** `scripts/hab-notify.ts` からローカル IPC・アダプタ API（`events`・`action`・`statusline`・`binding`・`states`・`adapter-action`）を `scripts/lib/notify-ipc.ts` へ抽出した。
+- **変わらないこと。** 未読のまま表示し承認後のみ引渡す原則（ADR-021）、自動受付の監査・上限（ADR-023）、カード表現（ADR-026）、`hab_inbox(wait_secs)`（ADR-028）、ローカル `wake` 併用時の `410 session_gone` 判定（ADR-032）は変更しない。
+
 ## 次に決める内容
 
 1. Hub外部resource URLとdiscovery route。既存MCPのclient/認証を確認し、既存routeへの干渉がない案を承認する。

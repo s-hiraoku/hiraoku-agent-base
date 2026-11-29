@@ -118,6 +118,12 @@ export const habMcpSchemas = Object.freeze({
         "Optional. The next_cursor of the previous page, to continue past messages already returned.",
       )
       .optional(),
+    wait_secs: z
+      .number()
+      .describe(
+        "Optional (ADR-039): wait up to this many seconds (0 to 60) for new unread mail past `after` when there is none. Returns at once when unread mail is already present or as soon as new mail arrives.",
+      )
+      .optional(),
   }),
   hab_mark_read: z.strictObject({
     ...selection,
@@ -303,15 +309,17 @@ export function createHabMcpServer(
 /** How often a waiting hab_inbox looks again without a wake, for arrivals by other paths. */
 const INBOX_RECHECK_MS = 5000;
 /**
- * hab_inbox's wait (ADR-028). With wait_secs and no new mail, hold the request (the
- * transport grants and caps the time), sleep until a message for this agent is accepted,
- * the time is up, a newer wait for the same agent starts, or the request ends, and read
- * again. Every read is the normal authorized hab_inbox; the wake is only a hint.
+ * hab_inbox / hab_peek long-poll wait (ADR-028, ADR-039). With wait_secs and no new mail,
+ * hold the request (the transport grants and caps the time), sleep until a message for this
+ * agent is accepted, the time is up, a newer wait on the same channel starts, or the request
+ * ends, and read again. Every read is the normal authorized tool call; the wake is only a hint.
  */
 function inboxWait(
   service: HabMcpService,
   gate: DeliveryMcpGate | undefined,
   input: unknown,
+  tool: "hab_inbox" | "hab_peek" = "hab_inbox",
+  catalog: HabMcpCatalog = "agent",
 ) {
   const requested =
     input && typeof input === "object"
@@ -324,6 +332,7 @@ function inboxWait(
       eventRecipient?: (context: unknown) => { agent_id: string };
     }
   ).eventRecipient;
+  const channel = tool === "hab_peek" ? "peek" : "inbox";
   let waitedMs = 0;
   let state:
     | { until: number; agent: string; signal: AbortSignal; begun: number }
@@ -351,15 +360,15 @@ function inboxWait(
         const prepared = prepareHabInvocation(
           service,
           verified,
-          "hab_inbox",
+          tool,
           input,
-          "agent",
+          catalog,
         );
         const agent = recipient.call(service, prepared.context).agent_id;
         let held = gate.hold(Math.min(requested, 60) * 1000);
         // Newest wait wins also at the hold limit: end this agent's older wait and take
         // the hold it gives back once its request finishes.
-        if (held.ms <= 0 && hub.supersede(agent))
+        if (held.ms <= 0 && hub.supersede(agent, channel))
           for (let i = 0; i < 50 && held.ms <= 0; i++) {
             await new Promise((resolve) => setTimeout(resolve, 20));
             gate.check();
@@ -381,6 +390,7 @@ function inboxWait(
           current.agent,
           Math.min(left, INBOX_RECHECK_MS),
           current.signal,
+          channel,
         );
         if (wake === "aborted") {
           state = "done";
@@ -626,65 +636,85 @@ function createDeliveryServer(
         ...security,
         annotations: { readOnlyHint: true, idempotentHint: true },
       },
-      (input: unknown) =>
-        executeDeliveryMcpOperation(resolveContext, gate, (context) => {
-          const prepared = prepareHabInvocation(
-            service,
-            context,
-            "hab_peek",
-            input,
-          );
-          const { limit = 10, after } = prepared.input as {
-            limit?: number;
-            after?: string;
-          };
-          if (!Number.isInteger(limit) || limit < 1 || limit > 50)
-            throw new MessagingError("invalid_request", {
-              details: { field: "limit", min: 1, max: 50 },
+      (input: unknown) => {
+        const wait = inboxWait(service, gate, input, "hab_peek", "delivery");
+        return executeDeliveryMcpOperation(
+          resolveContext,
+          gate,
+          (context) => {
+            const prepared = prepareHabInvocation(
+              service,
+              context,
+              "hab_peek",
+              input,
+            );
+            const {
+              limit = 10,
+              after,
+              wait_secs,
+            } = prepared.input as {
+              limit?: number;
+              after?: string;
+              wait_secs?: number;
+            };
+            if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+              throw new MessagingError("invalid_request", {
+                details: { field: "limit", min: 1, max: 50 },
+              });
+            if (
+              wait_secs !== undefined &&
+              (!Number.isInteger(wait_secs) || wait_secs < 0 || wait_secs > 60)
+            )
+              throw new MessagingError("invalid_request", {
+                details: { field: "wait_secs", min: 0, max: 60 },
+              });
+            const found = peek(prepared.context, {
+              limit,
+              ...(after !== undefined ? { after: parsePeekCursor(after) } : {}),
+              // Like hab_inbox, the body appears three times (text, display, handoff_prompt).
+              ...(maxResponseBytes !== undefined
+                ? { max_bytes: Math.max(1, maxResponseBytes - 4096) }
+                : {}),
             });
-          const found = peek(prepared.context, {
-            limit,
-            ...(after !== undefined ? { after: parsePeekCursor(after) } : {}),
-            // Like hab_inbox, the body appears three times (text, display, handoff_prompt).
-            ...(maxResponseBytes !== undefined
-              ? { max_bytes: Math.max(1, maxResponseBytes - 4096) }
-              : {}),
-          });
-          const messages = found.map((message) => {
-            const fields = {
-              message_id: message.message_id,
-              from: message.from,
-              kind: message.kind,
-              text: message.text,
-              data_parts: message.data_parts,
-              reply_by: message.expires_at,
-              in_reply_to: message.in_reply_to?.message_id ?? null,
+            const messages = found.map((message) => {
+              const fields = {
+                message_id: message.message_id,
+                from: message.from,
+                kind: message.kind,
+                text: message.text,
+                data_parts: message.data_parts,
+                reply_by: message.expires_at,
+                in_reply_to: message.in_reply_to?.message_id ?? null,
+              };
+              const entry: Partial<ReturnType<typeof inboxEntry>> =
+                inboxEntry(message);
+              // `text` stays: an adapter drawing `presentation` (ADR-026) needs the body.
+              delete entry.notice;
+              return {
+                ...entry,
+                // The immutable sender ID: (sender_id, message_id) names one message.
+                sender_id: message.sender_id,
+                display: formatIncomingDisplay(fields),
+                handoff_prompt: formatHandoffPrompt(fields),
+                // What the user may choose: a reply to their own message has two choices.
+                choices: incomingChoices(fields).map((item) => ({ ...item })),
+              };
+            });
+            // The arrival notifier peeks only while its session exists (ADR-032).
+            absence?.noteRecipientRead(prepared.context);
+            const result = {
+              messages,
+              // Pass it as `after` for the next page; null once nothing follows.
+              next_cursor: found.length ? peekCursor(found.at(-1)!) : null,
+              explanation: messages.length
+                ? "These messages are still unread. Show `display` to the user; nothing was marked read. Call again with after: next_cursor for more."
+                : "No more unread messages.",
             };
-            const entry: Partial<ReturnType<typeof inboxEntry>> =
-              inboxEntry(message);
-            // `text` stays: an adapter drawing `presentation` (ADR-026) needs the body.
-            delete entry.notice;
-            return {
-              ...entry,
-              // The immutable sender ID: (sender_id, message_id) names one message.
-              sender_id: message.sender_id,
-              display: formatIncomingDisplay(fields),
-              handoff_prompt: formatHandoffPrompt(fields),
-              // What the user may choose: a reply to their own message has two choices.
-              choices: incomingChoices(fields).map((item) => ({ ...item })),
-            };
-          });
-          // The arrival notifier peeks only while its session exists (ADR-032).
-          absence?.noteRecipientRead(prepared.context);
-          return {
-            messages,
-            // Pass it as `after` for the next page; null once nothing follows.
-            next_cursor: found.length ? peekCursor(found.at(-1)!) : null,
-            explanation: messages.length
-              ? "These messages are still unread. Show `display` to the user; nothing was marked read. Call again with after: next_cursor for more."
-              : "No more unread messages.",
-          };
-        }),
+            return wait ? wait.annotate(result) : result;
+          },
+          wait?.again,
+        );
+      },
     );
   }
   if (typeof service.markRead === "function") {

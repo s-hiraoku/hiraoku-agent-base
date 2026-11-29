@@ -1,4 +1,4 @@
-/** The arrival notifier (ADR-021). Importing performs no IO. */
+/** The arrival notifier (ADR-021, ADR-039). Importing performs no IO. */
 export { ReceiptNotifier } from "./notifier.ts";
 export type { AutoAccept, DecisionResult } from "./notifier.ts";
 export {
@@ -24,19 +24,8 @@ export { ProductScreen } from "./product-screen.ts";
 export type { ProductScreenOptions } from "./product-screen.ts";
 export { runCommand } from "./command.ts";
 export type { TrustedCommand } from "./command.ts";
-export {
-  codexHandoff,
-  codexQueueHandoff,
-  codexTarget,
-  execArgv,
-  websocketConnect,
-} from "./codex.ts";
-export type {
-  CodexAppServer,
-  CodexBinding,
-  RpcConnect,
-  RpcConnection,
-} from "./codex.ts";
+export { codexQueueHandoff, codexTarget, execArgv } from "./codex.ts";
+export type { CodexBinding, CodexQueue } from "./codex.ts";
 export {
   antigravityHandoff,
   antigravityTarget,
@@ -75,18 +64,11 @@ export {
 } from "./antigravity-relay.ts";
 export type { RelayOptions, RunAgentapi } from "./antigravity-relay.ts";
 export {
-  CHANNEL_REQUEST_BYTES,
   claudeCodeHandoff,
   claudeCodeStatusLine,
   claudeCodeTarget,
 } from "./claude-code.ts";
-export type { ChannelRequest, ClaudeCodeBinding } from "./claude-code.ts";
-export { startChannelListener } from "./claude-channel.ts";
-export {
-  chatgptConnectorHandoff,
-  chatgptConnectorTarget,
-} from "./chatgpt-connector.ts";
-export type { ChatGptConnectorBinding } from "./chatgpt-connector.ts";
+export type { ClaudeCodeBinding } from "./claude-code.ts";
 export { choicesOf, peekedMessageSchema } from "./contract.ts";
 export type {
   AgentScreen,
@@ -95,6 +77,7 @@ export type {
   NoticeRecord,
   NoticeState,
   NotifierHab,
+  PeekOptions,
   PeekedMessage,
 } from "./contract.ts";
 export { NoticeStateProjection } from "./state-sync.ts";

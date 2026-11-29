@@ -8,11 +8,15 @@ import { MessagingError } from "../messaging/delivery-service.ts";
 import { HabMcpClient } from "../hab/mcp-client.ts";
 import type { HabMcpClientOptions } from "../hab/mcp-client.ts";
 import { peekResultSchema } from "./contract.ts";
-import type { NotifierHab, PeekPage } from "./contract.ts";
+import type { NotifierHab, PeekOptions, PeekPage } from "./contract.ts";
 
 class Endpoint extends HabMcpClient {
-  call(tool: "hab_peek" | "hab_mark_read", args: Record<string, unknown>) {
-    return this.requestTool(tool, args);
+  call(
+    tool: "hab_peek" | "hab_mark_read",
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) {
+    return this.requestTool(tool, args, signal);
   }
 }
 
@@ -36,17 +40,31 @@ export class HabNotifierClient implements NotifierHab {
   async #call(
     tool: "hab_peek" | "hab_mark_read",
     args: Record<string, unknown>,
+    signal?: AbortSignal,
   ) {
     const problem = await this.#ready();
     if (problem) throw new MessagingError(problem);
-    return this.#delivery.call(tool, args);
+    return this.#delivery.call(tool, args, signal);
   }
-  async peek(limit: number, after?: string): Promise<PeekPage> {
+  async peek(
+    limit: number,
+    after?: string,
+    options?: PeekOptions,
+  ): Promise<PeekPage> {
+    const waitSecs =
+      options?.wait_secs !== undefined && options.wait_secs > 0
+        ? options.wait_secs
+        : undefined;
     const parsed = peekResultSchema.safeParse(
-      await this.#call("hab_peek", {
-        limit,
-        ...(after !== undefined ? { after } : {}),
-      }),
+      await this.#call(
+        "hab_peek",
+        {
+          limit,
+          ...(after !== undefined ? { after } : {}),
+          ...(waitSecs !== undefined ? { wait_secs: waitSecs } : {}),
+        },
+        options?.signal,
+      ),
     );
     if (!parsed.success) throw new MessagingError("transport_failed");
     return parsed.data;

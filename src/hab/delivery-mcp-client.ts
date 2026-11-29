@@ -313,16 +313,22 @@ export class DeliveryMcpClient {
   protected requestTool(
     tool: string,
     args: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<unknown> {
     if (!/^[a-z][a-z0-9_]{0,63}$(?![\s\S])/.test(tool))
       return Promise.reject(new MessagingError("invalid_request"));
-    return this.#call(tool, args);
+    return this.#call(tool, args, signal);
   }
   /** Fixed outer profiles may distinguish auth refusal; durable delivery keeps its retry contract. */
   protected get distinguishAuthenticationRefusal(): boolean {
     return false;
   }
-  async #call(tool: string, args: unknown): Promise<unknown> {
+  async #call(
+    tool: string,
+    args: unknown,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    if (signal?.aborted) throw new MessagingError("aborted");
     if (this.#active >= this.#policy.max_active_requests)
       throw new MessagingError("client_busy");
     if (this.#sequence === Number.MAX_SAFE_INTEGER)
@@ -348,9 +354,11 @@ export class DeliveryMcpClient {
     const controller = new AbortController(),
       deadline = Date.now() + this.#policy.timeout_ms;
     const check = () => {
+      if (signal?.aborted) throw new ClientFailure("aborted");
       if (controller.signal.aborted || Date.now() >= deadline) fail();
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
     this.#active++;
     const work = this.#perform(
       tool,
@@ -369,6 +377,14 @@ export class DeliveryMcpClient {
             controller.abort();
             reject(new ClientFailure());
           }, this.#policy.timeout_ms);
+          if (signal) {
+            onAbort = () => {
+              controller.abort();
+              reject(new ClientFailure("aborted"));
+            };
+            if (signal.aborted) onAbort();
+            else signal.addEventListener("abort", onAbort, { once: true });
+          }
         }),
       ]);
     } catch (error) {
@@ -380,6 +396,7 @@ export class DeliveryMcpClient {
       );
     } finally {
       clearTimeout(timer);
+      if (signal && onAbort) signal.removeEventListener("abort", onAbort);
       controller.abort();
     }
   }

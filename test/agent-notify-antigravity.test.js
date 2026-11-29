@@ -476,21 +476,21 @@ test("a configured session_probe asks about the bound conversation", async (t) =
 test("the older products keep their binding identity (three-entry connection)", async (t) => {
   const f = setup(t);
   const { bindingIdentity } = await import("../src/agent-notify/binding.ts");
-  const dots = {
+  const claude = {
     ...f.config,
     screen: {
-      type: "chatgpt-connector",
-      path: join(f.dir, "dots.jsonl"),
-      conversation: "dots",
+      type: "claude-code",
+      path: join(f.dir, "claude.jsonl"),
+      session_id: "sess-1",
     },
   };
   assert.equal(
-    boundScreen(dots).target,
+    boundScreen(claude).target,
     bindingIdentity({
-      product: "chatgpt-connector",
+      product: "claude-code",
       connection_id: JSON.stringify(["https://hab.example/mcp", null, null]),
       recipient_id: "agent-antigravity",
-      session_id: "chatgpt-connector:dots",
+      session_id: "claude-code:sess-1",
     }),
   );
 });

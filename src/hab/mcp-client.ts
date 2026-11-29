@@ -20,7 +20,11 @@ export class HabMcpClient extends DeliveryMcpClient {
     this.#asAddress = address;
     this.#expectedAgentId = options.policy.agent_id;
   }
-  protected override requestTool(name: string, args: Record<string, unknown>) {
+  protected override requestTool(
+    name: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal,
+  ) {
     return super.requestTool(
       name,
       this.#asAddress === undefined
@@ -30,6 +34,7 @@ export class HabMcpClient extends DeliveryMcpClient {
             as_address: this.#asAddress,
             expected_agent_id: this.#expectedAgentId,
           },
+      signal,
     );
   }
   async resolve(address: string): Promise<HabResolution> {

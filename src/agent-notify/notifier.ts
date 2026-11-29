@@ -11,6 +11,7 @@ import type {
   NoticeRecord,
   NoticeState,
   NotifierHab,
+  PeekOptions,
 } from "./contract.ts";
 import { choicesOf } from "./contract.ts";
 import type { NoticeKey, SQLiteNotices } from "./sqlite-notices.ts";
@@ -40,6 +41,11 @@ export class ReceiptNotifier {
   readonly #store: SQLiteNotices;
   readonly #now: () => number;
   readonly #auto: AutoAccept | undefined;
+  /**
+   * Latest unread cursor seen by this notifier, so long-poll checks (ADR-039) wait only for
+   * mail newer than notices already known locally without busy-looping on undecided unread mail.
+   */
+  #lastCursor: string | undefined;
   constructor(options: {
     hab: NotifierHab;
     screen: AgentScreen;
@@ -58,12 +64,15 @@ export class ReceiptNotifier {
     this.#auto = options.autoAccept;
   }
   /**
-   * One check: expire undecided notices past their deadline, then page through every
-   * unread message and publish each new notice. Returns the IDs published now.
+   * One check: expire undecided notices past their deadline, then page through unread
+   * messages and publish each new notice. Returns the IDs published now.
+   * When `options.wait_secs > 0` (ADR-039), continues from the last known unread cursor so
+   * HAB holds the request until newer mail arrives. If a cold check finds only already-known
+   * unread mail, it advances the cursor and performs one bounded wait for newer mail.
    * The legacy `shown` state is publication success, not a render acknowledgement. A
    * notice the screen did not finish showing stays `showing`, so the next check shows it again.
    */
-  async check(): Promise<string[]> {
+  async check(options?: PeekOptions): Promise<string[]> {
     const now = this.#now();
     for (const expired of this.#store.maintain(now))
       await this.#report(expired, "expired");
@@ -85,37 +94,88 @@ export class ReceiptNotifier {
       if (this.#store.transition(waiting, ["accept_waiting"], "accepting", at))
         await this.#finishAccept(waiting);
     }
+    const waitSecs =
+      options?.wait_secs !== undefined && options.wait_secs > 0
+        ? options.wait_secs
+        : 0;
+    const signal = options?.signal;
     const shown: string[] = [];
     let failure: unknown;
-    let after: string | undefined;
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { messages, next_cursor } = await this.#hab.peek(PAGE, after);
-      for (const message of messages) {
-        if (Date.parse(message.expires_at) <= now) continue;
-        // `showing` is written before the screen is asked, and becomes `shown` after. A row
-        // left `showing` (a failed or interrupted display) is shown again on the next check.
-        const known = this.#store.get(message);
-        if (
-          known
-            ? known.state !== "showing"
-            : !this.#store.insertShowing(message, now)
-        )
-          continue;
-        try {
-          await this.#screen.show(message);
-          this.#store.transition(message, ["showing"], "shown", now);
-          shown.push(message.message_id);
-        } catch (error) {
-          failure ??= error;
-          continue;
+    const scan = async (
+      startAfter: string | undefined,
+      firstPageWaitSecs: number,
+    ) => {
+      let after = startAfter;
+      let latestCursor: string | undefined;
+      let sawAny = false;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const peekOptions: PeekOptions | undefined =
+          page === 0 && firstPageWaitSecs > 0
+            ? { wait_secs: firstPageWaitSecs, ...(signal ? { signal } : {}) }
+            : signal
+              ? { signal }
+              : undefined;
+        const { messages, next_cursor } = await this.#hab.peek(
+          PAGE,
+          after,
+          peekOptions,
+        );
+        if (messages.length > 0) sawAny = true;
+        if (next_cursor !== null) latestCursor = next_cursor;
+        for (const message of messages) {
+          if (Date.parse(message.expires_at) <= now) continue;
+          // `showing` is written before the screen is asked, and becomes `shown` after. A row
+          // left `showing` (a failed or interrupted display) is shown again on the next check.
+          const known = this.#store.get(message);
+          if (
+            known
+              ? known.state !== "showing"
+              : !this.#store.insertShowing(message, now)
+          )
+            continue;
+          try {
+            await this.#screen.show(message);
+            this.#store.transition(message, ["showing"], "shown", now);
+            shown.push(message.message_id);
+          } catch (error) {
+            failure ??= error;
+            continue;
+          }
+          // Shown first, so the user can see what was handled for them.
+          if (this.#auto) await this.#autoAccept(this.#auto, message);
         }
-        // Shown first, so the user can see what was handled for them.
-        if (this.#auto) await this.#autoAccept(this.#auto, message);
+        if (!messages.length || next_cursor === null) break;
+        after = next_cursor;
       }
-      if (!messages.length || next_cursor === null) break;
-      after = next_cursor;
+      return { latestCursor, sawAny };
+    };
+    const startedFromCursor = waitSecs > 0 ? this.#lastCursor : undefined;
+    const first = await scan(startedFromCursor, waitSecs);
+    if (failure !== undefined) {
+      // Reset cursor so the next check retries any failed `showing` row from the start.
+      this.#lastCursor = undefined;
+      throw failure;
     }
-    if (failure !== undefined) throw failure;
+    if (first.latestCursor !== undefined) this.#lastCursor = first.latestCursor;
+    else if (startedFromCursor === undefined) this.#lastCursor = undefined;
+    // Cold long-poll found only already-known unread messages (so HAB returned immediately);
+    // now wait once past the updated cursor so new arrivals wake immediately.
+    if (
+      waitSecs > 0 &&
+      startedFromCursor === undefined &&
+      first.sawAny &&
+      shown.length === 0 &&
+      this.#lastCursor !== undefined &&
+      !signal?.aborted
+    ) {
+      const followUp = await scan(this.#lastCursor, waitSecs);
+      if (failure !== undefined) {
+        this.#lastCursor = undefined;
+        throw failure;
+      }
+      if (followUp.latestCursor !== undefined)
+        this.#lastCursor = followUp.latestCursor;
+    }
     return shown;
   }
   /** Every notice this notifier showed for its session, with where each one stands. */

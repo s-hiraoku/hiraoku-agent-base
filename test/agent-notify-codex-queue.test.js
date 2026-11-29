@@ -315,7 +315,7 @@ test("an auto_accept rule queues a matching message once; others wait for the us
   assert.deepEqual(f.read, ["allowed"]);
 });
 
-test("the queue route is fenced apart from the WebSocket route and from display only", async (t) => {
+test("the queue route is fenced apart from display only and from another daemon socket", async (t) => {
   const f = setup(t);
   const queue = boundScreen(f.config);
   assert.equal(queue.capabilities.handoff, "bound-session");
@@ -323,10 +323,6 @@ test("the queue route is fenced apart from the WebSocket route and from display 
   delete displayOnly.queue;
   const display = boundScreen({ ...f.config, screen: displayOnly });
   assert.equal(display.capabilities.handoff, "unsupported");
-  const websocket = boundScreen({
-    ...f.config,
-    screen: { ...displayOnly, app_server: { url: "ws://127.0.0.1:4500" } },
-  });
   const otherSocket = boundScreen({
     ...f.config,
     screen: {
@@ -334,11 +330,11 @@ test("the queue route is fenced apart from the WebSocket route and from display 
       queue: { ...f.config.screen.queue, daemon_socket: join(f.dir, "other") },
     },
   });
-  const targets = [queue, display, websocket, otherSocket].map((s) => s.target);
-  assert.equal(new Set(targets).size, 4);
+  const targets = [queue, display, otherSocket].map((s) => s.target);
+  assert.equal(new Set(targets).size, 3);
 });
 
-test("the config refuses both routes at once and relative queue paths", async (t) => {
+test("the config refuses retired app_server and relative queue paths", async (t) => {
   const f = setup(t);
   const write = (screen) => {
     const path = join(f.dir, "notify.json");
@@ -350,7 +346,7 @@ test("the config refuses both routes at once and relative queue paths", async (t
       ...f.config.screen,
       app_server: { url: "ws://127.0.0.1:4500" },
     }),
-    /set app_server or queue, not both/,
+    /Unrecognized key/,
   );
   await assert.rejects(
     write({

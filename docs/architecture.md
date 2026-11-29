@@ -31,7 +31,7 @@ host は `npm run hab:host` で起動し、アドレスの登録と接続は `np
 
 1. `hab_resolve` でアドレスを解決します。
 2. `hab_submit` で送ります。同じ `message_id` の再送は同じ受付結果になります。
-3. 受信側は `hab_poll` で lease 付きの配送を受け取り、`hab_ack` で受領を確定します（未確定なら lease 期限後に再配送されます）。通知アダプタは `hab_peek`・`hab_mark_read` を使います。
+3. 受信側は `hab_poll` で lease 付きの配送を受け取り、`hab_ack` で受領を確定します（未確定なら lease 期限後に再配送されます）。通知アダプタは `hab_peek`（外向き Long-poll の `wait_secs` を含む、ADR-039）・`hab_mark_read` を使います。
 4. `hab_status` で配送状態を確かめます。
 
 受信の起こし方は、台帳で製品ごとに `hook`（MCP イベント／運用者登録の呼び鈴）・`poll`（製品側の定期確認）・`on_request`（話しかけ時）の 3 方式に分けます（[ADR-032](hab-decisions.md)）。ローカルアプリへのカード表示や承認後引渡しが必要な場合は、任意の受信通知アダプタ（[arrival-notifier](receiver/arrival-notifier.md)）を使います。旧第 1 世代の受信アダプタ群（`src/adapter-host` ほか）と `ReceiveSupervisor` は ADR-036 で、旧 `connectivity_check` 専用 A2A 入口と `src/agent-sdk` 層は ADR-037 で廃止しました。届いた内容を判断して実行するのは受信エージェント自身で、HAB は配送を受け取っただけで Task を実行しません。
