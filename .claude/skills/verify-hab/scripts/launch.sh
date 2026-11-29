@@ -4,9 +4,12 @@
 # Ready = "HAB_VERIFY_READY <url>" in <run-dir>/evidence/stack.log AND doctor passes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); . "$here/_node.sh"
-case "$1" in *[[:space:]]*) echo "run_dir_whitespace: pick a run dir without spaces" >&2; exit 2 ;; esac
+# stack.mjs gets the physical run dir as its argument, and doctor/cleanup read that argument
+# back from ps, which cannot keep spaces: check the physical path before creating anything.
+d=$1; tail=""; while [ ! -e "$d" ]; do tail="/$(basename "$d")$tail"; d=$(dirname "$d"); done
+phys="$(cd "$d" && pwd -P)$tail"
+case "$1$phys" in *[[:space:]]*) echo "run_dir_whitespace: pick a run dir whose path (and physical path) has no spaces" >&2; exit 2 ;; esac
 mkdir -p "$1/evidence"; run=$(cd "$1" && pwd -P)
-case "$run" in *[[:space:]]*) echo "run_dir_whitespace: $run resolves to a path with spaces" >&2; exit 2 ;; esac
 if [ -f "$run/instance/stack.pid" ] && kill -0 "$(cat "$run/instance/stack.pid")" 2>/dev/null; then
   echo "already_running pid=$(cat "$run/instance/stack.pid")" >&2; exit 4
 fi

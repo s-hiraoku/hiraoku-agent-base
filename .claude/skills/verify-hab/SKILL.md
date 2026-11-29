@@ -105,7 +105,7 @@ $S/cleanup.sh "$RUN"               # stop our stack (by pid file, never by name)
 $S/cleanup.sh "$RUN" --stop-only   # stop only; keep DBs for a restart test
 ```
 
-It kills only the pid in `stack.pid`, and only if that pid's command line is `stack.mjs` with a run-dir argument that resolves to this run dir (`_ours.sh` compares physical paths, so `/tmp` vs `/private/tmp` or a symlink still match; for that reason `launch.sh` and `stack.mjs` refuse a run dir with whitespace). A live pid that is not ours keeps both its pid file and `instance/`; a stale pid file is removed without killing anything. After cleanup, `ls "$RUN/evidence"` must still list the proof. Run cleanup after every failed attempt too. For the enrollment terminal, kill only the tmux session you named (`tmux kill-session -t <name>`); the demo deletes its own temp DB on exit.
+It kills only the pid in `stack.pid`, and only if that pid's command line is `stack.mjs` with a run-dir argument that resolves to this run dir (`_ours.sh` compares physical paths, so `/tmp` vs `/private/tmp` or a symlink still match; the argument is read back from `ps`, so it must have no whitespace: `stack.mjs` refuses such an argument, and `launch.sh`, which passes the physical path, also refuses a run dir whose physical path has spaces, before creating anything). A live pid that is not ours keeps both its pid file and `instance/`; a stale pid file is removed without killing anything. After cleanup, `ls "$RUN/evidence"` must still list the proof. Run cleanup after every failed attempt too. For the enrollment terminal, kill only the tmux session you named (`tmux kill-session -t <name>`); the demo deletes its own temp DB on exit.
 
 ## Helpers
 

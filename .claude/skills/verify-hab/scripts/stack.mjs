@@ -52,7 +52,9 @@ if (!runArg) {
   process.exit(2);
 }
 // doctor.sh and cleanup.sh find this process by the run-dir argument in its command
-// line, which ps prints space-joined: a run dir with whitespace could not be matched.
+// line, which ps prints space-joined: that argument (and, when relative, the path it
+// names from the cwd) must have no whitespace. The physical target may; launch.sh,
+// which passes the physical path as the argument, refuses that case itself.
 if (/\s/.test(runArg) || /\s/.test(resolve(runArg))) {
   process.stderr.write("run_dir_whitespace: pick a run dir without spaces\n");
   process.exit(2);
