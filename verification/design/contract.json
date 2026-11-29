@@ -234,10 +234,10 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/receive-ack.md",
-      "sha256": "bd403ddcc3c265d4c77a2a923509acb6b86ee03ffeb50a3472d7f8be40640b26",
+      "sha256": "1162bdcea015c643693f6fd585702b29e4a8ae96003e24aa360e02cad8838f7b",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Lease/poll/ACK wire cases, replay/refusal/redelivery, server audit and sender status. Clarifies that a new request_id after the lease is consumed is invalid_ack, while an open lease with a new request_id would ack. Separate recv-durable-save points to receiver commit-before-network-ACK proof; raw poll.json cannot establish durable inbox or processing. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
+      "summary": "Lease/poll/ACK wire cases, replay/refusal/redelivery, server audit and sender status. Clarifies that a new request_id after the lease is consumed is invalid_ack, while an open lease with a new request_id would ack. Separate recv-host-storage (renamed from recv-durable-save, 2026-11-29) proves only the host's delivery.sqlite rows (leased then acked in the boundary test, pending then acked in the roundtrip); recipient durable saving before ACK is out of scope since ADR-037 retired the agent SDK inbox; raw poll.json cannot establish durable inbox or processing. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
       "read_scope": "full"
     },
     {
@@ -1047,7 +1047,7 @@
     },
     {
       "path": "verification/design/conflicts.md",
-      "sha256": "985feb07211e08339b0fcb499d1f0f5752201cade360a9e33472d57243427231",
+      "sha256": "0b280fd1179d56fed923b89e71e5bd85f5d6ae006ca44ed18ed3f237a85a4d97",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -1065,7 +1065,7 @@
     },
     {
       "path": "verification/design/document-review.md",
-      "sha256": "f5c55287e1c588c1894f80bf010b2e227e211a8e31675e0ae498247d0cc2d806",
+      "sha256": "3eba6a4d4ac5f50c69f8be7639bc21f0ad64359f838a43f768fdcf680fef78ca",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -3541,7 +3541,7 @@
           "path": ".claude/skills/verify-hab/features/receive-ack.md",
           "start": 22,
           "end": 24,
-          "excerpt_sha256": "1451655de59953a0049325b4ddc076eaa4c47160894d7c32953ee2dc3fb52434"
+          "excerpt_sha256": "7787accdf574df4469f9689ea46da3ee9177d63188ba4627a07cf73f63bd9566"
         }
       ]
     },
@@ -4740,14 +4740,14 @@
         "HAB-V09",
         "HAB-V10"
       ],
-      "resolution": "No. The raw wire recipe saves no receiver state and proves only HAB wire behavior; only independent pre-ACK SQLite evidence of the committed body supports a durable receipt claim. Since ADR-037 retired the agent SDK receiver inbox, that evidence is the host's delivery.sqlite row (leased with its body before hab_ack, acked with the body purged after it) read through an independent read-only connection by the boundary recipe, as HAB-V02 states.",
+      "resolution": "No. The raw wire recipe saves no receiver state and proves only HAB wire behavior. A recipient durable-save claim needs independent evidence that the recipient committed the body to its own store before the network ACK. Since ADR-037 retired the agent SDK receiver inbox, no current recipe produces that evidence, so recipient durable saving is out of scope here and stays unverified. The boundary recipe's independent read-only reads of the host's delivery.sqlite (leased with its body before hab_ack and acked with the body purged in test/common-mcp-boundary.test.js; pending with its body and then acked in mcp-durable-roundtrip.mjs) prove host-side storage only. receive-ack.md names that check recv-host-storage, not a receiver save.",
       "classification": "wire-versus-recipient-storage evidence",
       "citations": [
         {
           "path": ".claude/skills/verify-hab/features/receive-ack.md",
           "start": 22,
           "end": 24,
-          "excerpt_sha256": "1451655de59953a0049325b4ddc076eaa4c47160894d7c32953ee2dc3fb52434"
+          "excerpt_sha256": "7787accdf574df4469f9689ea46da3ee9177d63188ba4627a07cf73f63bd9566"
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",

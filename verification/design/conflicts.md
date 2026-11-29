@@ -278,9 +278,9 @@ Does raw relay_poll plus relay_ack establish durable receiving?
 
 Classification: wire-versus-recipient-storage evidence. Requirements: HAB-V09, HAB-V10.
 
-No. The raw wire recipe saves no receiver state and proves only HAB wire behavior; only independent pre-ACK SQLite evidence of the committed body supports a durable receipt claim. Since ADR-037 retired the agent SDK receiver inbox, that evidence is the host's delivery.sqlite row (leased with its body before hab_ack, acked with the body purged after it) read through an independent read-only connection by the boundary recipe, as HAB-V02 states.
+No. The raw wire recipe saves no receiver state and proves only HAB wire behavior. A recipient durable-save claim needs independent evidence that the recipient committed the body to its own store before the network ACK. Since ADR-037 retired the agent SDK receiver inbox, no current recipe produces that evidence, so recipient durable saving is out of scope here and stays unverified. The boundary recipe's independent read-only reads of the host's delivery.sqlite (leased with its body before hab_ack and acked with the body purged in test/common-mcp-boundary.test.js; pending with its body and then acked in mcp-durable-roundtrip.mjs) prove host-side storage only. receive-ack.md names that check recv-host-storage, not a receiver save.
 
-Sources: [.claude/skills/verify-hab/features/receive-ack.md:22](https://github.com/s-hiraoku/hiraoku-agent-base/blob/a94dd3b980373e7d2ffbccaf5b05491b684f6864/.claude/skills/verify-hab/features/receive-ack.md#L22-L24), [.claude/skills/verify-hab/features/communication-boundary.md:7](https://github.com/s-hiraoku/hiraoku-agent-base/blob/a94dd3b980373e7d2ffbccaf5b05491b684f6864/.claude/skills/verify-hab/features/communication-boundary.md#L7-L9).
+Sources: [.claude/skills/verify-hab/features/receive-ack.md:22](../../.claude/skills/verify-hab/features/receive-ack.md#L22-L24), [.claude/skills/verify-hab/features/communication-boundary.md:7](https://github.com/s-hiraoku/hiraoku-agent-base/blob/a94dd3b980373e7d2ffbccaf5b05491b684f6864/.claude/skills/verify-hab/features/communication-boundary.md#L7-L9).
 
 ## HAB-C-V05 — resolved
 

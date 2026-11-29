@@ -4,7 +4,7 @@ A recipient polls for at most one message at a time; the host leases it for `del
 
 ## Sub-features
 
-- `recv-durable-save` uses [the boundary recipe](communication-boundary.md) (`npm run test:communication-boundary` and `mcp-durable-roundtrip.mjs`) to observe the server's committed `delivery.sqlite` row (`state='leased'` with body) through an independent read-only SQLite connection before `hab_ack`, and `state='acked'` with purged body after `hab_ack`.
+- `recv-host-storage` uses [the boundary recipe](communication-boundary.md) to observe the host's committed `delivery.sqlite` row through an independent read-only SQLite connection. `npm run test:communication-boundary` (`test/common-mcp-boundary.test.js`) reads it as `state='leased'` with its body before `hab_ack` and `state='acked'` with the body purged after it; `mcp-durable-roundtrip.mjs` reads it as `state='pending'` with its body after submit and `state='acked'` with no body after `hab_ack`. This proves host-side storage only. Since ADR-037 retired the agent SDK receiver inbox, no recipe here proves that a recipient saved a message in its own store before ACK; that is out of scope.
 
 - `recv-poll` returns `{delivery: {message, generation, lease_token, lease_until}}` for the recipient.
 - `recv-empty` returns `{delivery: null}` when nothing is deliverable (including while the only message is leased).
@@ -19,9 +19,9 @@ A recipient polls for at most one message at a time; the host leases it for `del
 
 ## Driving it with verify-hab
 
-For `recv-durable-save`, use [the boundary recipe](communication-boundary.md) and retain its TAP and roundtrip evidence. It runs fresh isolated instances, verifies pre-ACK and post-ACK `delivery.sqlite` storage and post-ACK sender status, and closes its owned listeners/stores. This is separate from the raw wire cases below.
+For `recv-host-storage`, use [the boundary recipe](communication-boundary.md) and retain its TAP and roundtrip evidence. It runs fresh isolated instances, verifies the host's `delivery.sqlite` rows before and after ACK and post-ACK sender status, and closes its owned listeners/stores. This is separate from the raw wire cases below.
 
-The following cases prove only HAB wire behavior. `poll.json` and server snapshots do not establish recipient durable inbox commit or processing. Use a fresh baseline for these raw cases; do not reuse a message already ACKed by the durable recipe.
+The following cases prove only HAB wire behavior. `poll.json` and server snapshots do not establish recipient durable inbox commit or processing. Use a fresh baseline for these raw cases; do not reuse a message already ACKed by the boundary recipe.
 
 Preconditions:
 
