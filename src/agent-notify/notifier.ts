@@ -34,6 +34,13 @@ export interface DecisionResult {
 /** Messages per hab_peek page, and the most pages one check reads. */
 const PAGE = 50;
 const MAX_PAGES = 100;
+/**
+ * How long a long-poll notifier (ADR-039) may continue from its saved cursor before it
+ * scans the whole unread set again. The cursor treats unread mail as append-only, but a
+ * message another client held under a poll lease returns to `pending` with its original
+ * position, behind the cursor; this full rescan is what eventually shows it.
+ */
+export const FULL_RESCAN_MS = 5 * 60_000;
 
 export class ReceiptNotifier {
   readonly #hab: NotifierHab;
@@ -46,6 +53,8 @@ export class ReceiptNotifier {
    * mail newer than notices already known locally without busy-looping on undecided unread mail.
    */
   #lastCursor: string | undefined;
+  /** When this notifier last finished a scan from the start of the unread set. */
+  #lastFullScanAt: number | undefined;
   constructor(options: {
     hab: NotifierHab;
     screen: AgentScreen;
@@ -149,13 +158,20 @@ export class ReceiptNotifier {
       }
       return { latestCursor, sawAny };
     };
-    const startedFromCursor = waitSecs > 0 ? this.#lastCursor : undefined;
+    // Continue from the cursor only while the last full scan is recent; otherwise start from
+    // the beginning so mail that became visible again behind the cursor is not skipped.
+    const fullScanDue =
+      this.#lastFullScanAt === undefined ||
+      now - this.#lastFullScanAt >= FULL_RESCAN_MS;
+    const startedFromCursor =
+      waitSecs > 0 && !fullScanDue ? this.#lastCursor : undefined;
     const first = await scan(startedFromCursor, waitSecs);
     if (failure !== undefined) {
       // Reset cursor so the next check retries any failed `showing` row from the start.
       this.#lastCursor = undefined;
       throw failure;
     }
+    if (startedFromCursor === undefined) this.#lastFullScanAt = now;
     if (first.latestCursor !== undefined) this.#lastCursor = first.latestCursor;
     else if (startedFromCursor === undefined) this.#lastCursor = undefined;
     // Cold long-poll found only already-known unread messages (so HAB returned immediately);
