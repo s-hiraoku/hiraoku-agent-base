@@ -82,17 +82,24 @@ export type PeekedMessage = z.infer<typeof peekedMessageSchema>;
 export const peekResultSchema = z.object({
   messages: z.array(peekedMessageSchema),
   next_cursor: z.string().nullable(),
+  waited_secs: z.number().optional(),
 });
 export interface PeekPage {
   messages: PeekedMessage[];
   /** Pass as `after` for the next page; null when nothing follows. */
   next_cursor: string | null;
+  waited_secs?: number;
+}
+export interface PeekOptions {
+  /** Optional (ADR-039): hold the request up to this many seconds for new unread mail. */
+  wait_secs?: number;
+  signal?: AbortSignal;
 }
 
 /** What the notifier needs from HAB, with the recipient's own credential. */
 export interface NotifierHab {
   /** One page of unread messages, left unread, after the given cursor. */
-  peek(limit: number, after?: string): Promise<PeekPage>;
+  peek(limit: number, after?: string, options?: PeekOptions): Promise<PeekPage>;
   /**
    * Marks one message read once the user decided on it (hab_mark_read), named by sender
    * and ID: two senders may use the same message_id. False when HAB no longer offers it to
