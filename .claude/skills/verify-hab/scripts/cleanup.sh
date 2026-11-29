@@ -3,18 +3,19 @@
 # <run-dir>/instance. <run-dir>/evidence is always kept.
 # Usage: cleanup.sh <run-dir> [--stop-only]   (--stop-only keeps instance DBs for a restart test)
 set -uo pipefail
-# The stack may have been started with the physical path (launch.sh) or the path as typed
-# (a direct `node stack.mjs /tmp/...` on macOS, where /tmp is a symlink): accept either.
-run=$(cd "$1" && pwd -P); logical=$(cd "$1" && pwd); pidf="$run/instance/stack.pid"
+# The stack may have been started with any path form of the run dir; is_our_stack compares
+# physical paths, so /tmp vs /private/tmp or a symlinked dir still match.
+. "$(dirname "$0")/_ours.sh"
+run=$(cd "$1" && pwd -P); pidf="$run/instance/stack.pid"; keep=0
 if [ -f "$pidf" ]; then
   pid=$(cat "$pidf")
-  if kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -qF -e "stack.mjs $run" -e "stack.mjs $logical"; then
+  if is_our_stack "$pid" "$run"; then
     kill -TERM "$pid"
     for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 0.25; done
     kill -0 "$pid" 2>/dev/null && { echo "pid $pid ignored SIGTERM; sending SIGKILL"; kill -KILL "$pid"; }
     echo "stopped $pid"
-  elif kill -0 "$pid" 2>/dev/null; then echo "pid $pid is running but is not stack.mjs for $run; nothing killed, pid file kept"
+  elif kill -0 "$pid" 2>/dev/null; then keep=1; echo "pid $pid is running but is not stack.mjs for $run; nothing killed, pid file and instance kept"
   else echo "pid $pid not running (stale pid file); nothing killed"; rm -f "$pidf"; fi
 fi
-[ "${2:-}" = --stop-only ] || { rm -rf "$run/instance"; echo "removed $run/instance"; }
+if [ "${2:-}" != --stop-only ] && [ "$keep" = 0 ]; then rm -rf "$run/instance"; echo "removed $run/instance"; fi
 echo "evidence kept: $run/evidence"; ls "$run/evidence" 2>/dev/null | sed 's/^/  /'
