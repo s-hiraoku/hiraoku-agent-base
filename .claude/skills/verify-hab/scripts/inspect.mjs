@@ -6,10 +6,10 @@
  * Message bodies are omitted: only ids, states, generations and audit events.
  */
 import { DatabaseSync } from "node:sqlite";
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const run = resolve(process.argv[2] ?? ""),
+const run = realpathSync(resolve(process.argv[2] ?? "")),
   label = process.argv[3] ?? "db";
 const open = (name) =>
   new DatabaseSync(join(run, "instance", `${name}.sqlite`), { readOnly: true });

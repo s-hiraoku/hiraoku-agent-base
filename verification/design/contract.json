@@ -160,7 +160,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/SKILL.md",
-      "sha256": "ae857a374665becf23be55a9c7fe839f41c3e13d9085dce7d834cf4bc468bfab",
+      "sha256": "6a5ab3aa493cc861088386b814901be9d8c6a4883826d7d2ecc0fdca4fe337d0",
       "role": "normative",
       "review": "reviewed",
       "summary": "Existing HAB-specific verification procedure: actual HAB MCP HTTP over the SQLite delivery store (delivery.sqlite) with no broker process, synthetic enrolled identities, terminal enrollment, the shipped configured host (deny-all without credentials), owned run directory, evidence capture and pid-checked cleanup. The retired fixed-port Task Hub entry is gone. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -168,23 +168,15 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/README.md",
-      "sha256": "ce0385daba454b903a983622e0e32d961626aa951b267c921f40939d3860bc78",
+      "sha256": "1cc3dde2e9d24673aa9ef25578f03b9bb2be28d18614911af37217af9cf34a55",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Authoritative maintained feature map with twelve entries (ADR-020 adds the agent-tools entry, ADR-021 the arrival-notifier entry) (the ninth is the configured Relay's A2A entry, including the `result_window_expired` failure of a Task whose reply window closed) and feature IDs; requires fresh owned state, protocol actions and independent mutation evidence, prompt-gated terminal driving and honest missing-precondition reporting. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. The arrival-notifier entry also names the Codex, Claude Code and ChatGPT connector (Dots) screens. Reviewed 2026-11-14 maintain pass: boundary index no longer claims optional Task-state TAP observation. ADR-022 adds the mcp-events entry (ingress MCP Events doorbell). ADR-023 (2026-11-17): the arrival-notifier entry also names the opt-in automatic accept for allowed senders with its caps and audit file. 2026-11-21 (PR-7/ADR-032): mcp-events index line also names recipient_absent. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
-      "read_scope": "full"
-    },
-    {
-      "path": ".claude/skills/verify-hab/features/a2a-host.md",
-      "sha256": "b00e58437ef80b412844f2a9503804e37e7ed52e68b54829e724c8bd0a1ae174",
-      "role": "normative",
-      "review": "reviewed",
-      "summary": "Configured host A2A recipe: no listener, mailbox or identity without an `a2a` section; host identity provisioning with one binding, unchanged agent ID and epoch across restart and the a2a_identity_reserved connect refusal; Card; 401 for missing, unknown and MCP-audience bearers and 403 for Origin or a wrong Host; SendMessage from the host identity staying SUBMITTED after storage ACK and restart; WORKING and COMPLETED from the recipient's delivery-catalog replies with the result Artifact; recipient poll/ACK/submit on POST /mcp/delivery; `a2a-fresh-id` and `a2a-window` as previously scoped. Synthetic identities only.",
+      "summary": "Authoritative maintained feature map with eleven entries (ADR-020 adds the agent-tools entry, ADR-021 the arrival-notifier entry; the configured A2A entry was deleted in ADR-037) and feature IDs; requires fresh owned state, protocol actions and independent mutation evidence, prompt-gated terminal driving and honest missing-precondition reporting. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. The arrival-notifier entry also names the Codex, Claude Code and ChatGPT connector (Dots) screens. Reviewed 2026-11-14 maintain pass: boundary index no longer claims optional Task-state TAP observation. ADR-022 adds the mcp-events entry (ingress MCP Events doorbell). ADR-023 (2026-11-17): the arrival-notifier entry also names the opt-in automatic accept for allowed senders with its caps and audit file. 2026-11-21 (PR-7/ADR-032): mcp-events index line also names recipient_absent. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-11-29 (ADR-039): the arrival-notifier index line now names the Codex queue and Claude Code status-line screens and hab_peek wait_secs long-poll, and drops the Dots and channel screens.",
       "read_scope": "full"
     },
     {
       "path": ".claude/skills/verify-hab/features/agent-tools.md",
-      "sha256": "e5206910b420ff108ed1a086cd7d1b1cef5b4f22269240c43b5660f207c3fbaf",
+      "sha256": "23bbda88e7b1347d93fa58d079a479a1c1432f20e5e28d26467798c469d4b212",
       "role": "normative",
       "review": "reviewed",
       "summary": "Agent catalog recipe (ADR-020): /mcp lists only hab_send, hab_inbox, hab_reply and hab_status while /mcp/delivery lists the six delivery tools (with hab_peek) for the same token; send with address and text, host-filled seven-day deadline and thread; inbox read marks read and re-reads for seven days; notice with sender, kind, reply deadline, tag-framed untrusted body and the choices 対応する／あとで／対応しない (ADR-021); reply in the same thread as answer; specific error codes with message and details; fixed audit reasons without text. Gotchas: inbox and poll share the queue, schema mistakes are refused by the SDK, a reply after the deadline is refused, hab_send is not idempotent. Synthetic identities only. Reviewed PR #216: status exposes kind, bounded reply metadata and read state without body; fixture checks reply presence before and after inbox read. PR225 review: existing feature entries/recipe now describe additive bounded reply_watch, unread/read stop semantics, accepted-result preservation and actual optional owner runner regression coverage without native Dots claims. Automatic-review follow-up: complete-set has_unread_replies instead of truncated-summary inference, and signal-fenced batch shutdown; synthetic regression evidence only. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. ADR-026 (2026-11-19): agent-presentation (body-free presentation on each inbox message) and agent-inbox-card (hab_inbox-only ui://hab/inbox-v1 _meta, resources/read on /mcp, 405 on /mcp/delivery). 2026-11-19 (ADR-028): agent-inbox-wait sub-feature and live recipe (wait returns on arrival, empty after the cap, invalid combinations). 2026-11-21 (PR-7/ADR-032): agent-errors lists recipient_absent (events only, see mcp-events). 2026-11-22: agent-inbox-card notes the loading placeholder, initialized after a failed ui/initialize and ChatGPT window.openai.toolOutput / openai:set_globals drawing. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -192,15 +184,15 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/arrival-notifier.md",
-      "sha256": "42254be02cd9ff0fda4ed7ac9a5aed62cacb7a30370fb505e36e0caee4aae9c4",
+      "sha256": "be2b5f7a749199242d2f026e9a04fd20da4034a17109bb4558b8784ae6f94f98",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Maintained arrival-notifier recipe, rereviewed 2026-11-15: notify-oauth (unit tests only) covers the notifier-owned grant, refresh and its failure codes. synthetic HAB peek/choice/expiry and token recovery with JSONL publication; accept is unsupported and emits no handoff. Static Claude channel refuses; only explicit product-owned atomic same-session delivery can admit work. Hermes events remain immutable and state responses add revision. Real-product reply verification is explicitly separate and must not be simulated using CLI identity. Existing Codex/mock transport tests remain synthetic; file publication is not displayed UI or queued work. Main #219 reply cards retain only accept (会話に渡す) and later, with decline refused; ordinary requests and older hosts retain three choices. Paired offline legacy Hermes DB/JSONL migration is mandatory, preserving notice ordering, cursor indexes, reply choices and decision guards; mixed or unsupported feeds are refused. Desktop cache reset and JSONL writer shutdown are explicit unperformed operator prerequisites, not synthetic proof of native parity. Gemini and Antigravity remain future extension targets. Retention follow-up: missing decision rows do not prove expiration. Validated legacy orphan notices retain the old binding and bytes as quarantined history, omitted from the new UI without deleting backup data or recreating authority. Associated state lines/order/indexes stay intact; state-only orphans, foreign bindings and inconsistent duplicates refuse. Counts/reason are reported without body text, and reviewed fingerprints prevent unnoticed changes. PR225 review: exact run transition/publication timing fields, unchanged one-shot check, latest failure-code interval meaning and corresponding regression tests; OAuth/native gates unchanged. ADR-023 (2026-11-17): notify-auto covers opt-in auto_accept matching authenticated from/sender_ids, kind, reply vs new and prompt size; matched mail is marked read and handed off once exactly as a click (JSONL unsupported), with per-sender hourly and per-thread caps and a body-free 0600 notifier audit file (auto_accept/auto_handoff/auto_skip). Loopback run verified the allow/deny split and the thread cap on a reply chain; the rewritten prompt text is unit-tested only, and real Hermes approval enforcement is not proven. 2026-11-18: the automatic prompt also says nobody will answer an approval request and to finish with hab_reply (answer what needs no approval, report the rest as waiting for the user); text unit-tested only. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. ADR-026 (2026-11-19): hab_peek returns text and presentation; hab:notify events --presentation adds presentation/body for the HAB plugin backend only; the Claude Code status line opens with a one-line gist when a presentation is present. 2026-11-20: Hermes Desktop accepted cards can be closed (screen-only). 2026-11-21 (ADR-032, PR #264): the Hermes notifier's session_probe confirms the bound Desktop session and reports 410 session_gone only for matching signed address and session metadata. Compressed ancestors require rebinding to the current ID. Unknown or unmatched rings return 200 session_unconfirmed and preserve absence. The notifier peeks only when the probe confirms presence; the recipient's own hab_inbox/hab_peek clears recipient_absent, and session_gone answers are spaced by absent_spacing_ms. 2026-11-21 (session-routing step 3): notify-product serves every sessions_dir config behind one wake; the doorbell opens after all sessions load; rings wake only the named unit; 410 only for a matching name with probe gone, 200 session_unconfirmed for unknown address, provisional, other name or no session, 400 for unreadable bodies; probe cut at 1.5 s and not reused; load refusals and OAuth grant conflicts; --config run is a product of one and requires as_address. Unit tests only. PR #277 preserves standalone --config run with optional as_address and its existing signed-ring response and logging. Multi-session product configs require canonical addresses, retain exact matching for 410, and stop before initiating a new check after shutdown. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-11-23: antigravity-cli entry (agy headless handoff after accept, fake agy_bin in tests). antigravity-desktop (2026-11-25, unit tests with a fake agentapi): precheck refuses an over-96-KiB prompt or unsafe spool before mark-read; accept writes one 0600 spool file (queued); hab:notify antigravity-relay claims via sending/ and sends once with agentapi send-message (done/failed/unknown/expired, never resent); conversation-file presence.",
+      "summary": "Maintained arrival-notifier recipe, rereviewed 2026-11-15: notify-oauth (unit tests only) covers the notifier-owned grant, refresh and its failure codes. synthetic HAB peek/choice/expiry and token recovery with JSONL publication; accept is unsupported and emits no handoff. Static Claude channel refuses; only explicit product-owned atomic same-session delivery can admit work. Hermes events remain immutable and state responses add revision. Real-product reply verification is explicitly separate and must not be simulated using CLI identity. Existing Codex/mock transport tests remain synthetic; file publication is not displayed UI or queued work. Main #219 reply cards retain only accept (会話に渡す) and later, with decline refused; ordinary requests and older hosts retain three choices. Paired offline legacy Hermes DB/JSONL migration is mandatory, preserving notice ordering, cursor indexes, reply choices and decision guards; mixed or unsupported feeds are refused. Desktop cache reset and JSONL writer shutdown are explicit unperformed operator prerequisites, not synthetic proof of native parity. Gemini and Antigravity remain future extension targets. Retention follow-up: missing decision rows do not prove expiration. Validated legacy orphan notices retain the old binding and bytes as quarantined history, omitted from the new UI without deleting backup data or recreating authority. Associated state lines/order/indexes stay intact; state-only orphans, foreign bindings and inconsistent duplicates refuse. Counts/reason are reported without body text, and reviewed fingerprints prevent unnoticed changes. PR225 review: exact run transition/publication timing fields, unchanged one-shot check, latest failure-code interval meaning and corresponding regression tests; OAuth/native gates unchanged. ADR-023 (2026-11-17): notify-auto covers opt-in auto_accept matching authenticated from/sender_ids, kind, reply vs new and prompt size; matched mail is marked read and handed off once exactly as a click (JSONL unsupported), with per-sender hourly and per-thread caps and a body-free 0600 notifier audit file (auto_accept/auto_handoff/auto_skip). Loopback run verified the allow/deny split and the thread cap on a reply chain; the rewritten prompt text is unit-tested only, and real Hermes approval enforcement is not proven. 2026-11-18: the automatic prompt also says nobody will answer an approval request and to finish with hab_reply (answer what needs no approval, report the rest as waiting for the user); text unit-tested only. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. ADR-026 (2026-11-19): hab_peek returns text and presentation; hab:notify events --presentation adds presentation/body for the HAB plugin backend only; the Claude Code status line opens with a one-line gist when a presentation is present. 2026-11-20: Hermes Desktop accepted cards can be closed (screen-only). 2026-11-21 (ADR-032, PR #264): the Hermes notifier's session_probe confirms the bound Desktop session and reports 410 session_gone only for matching signed address and session metadata. Compressed ancestors require rebinding to the current ID. Unknown or unmatched rings return 200 session_unconfirmed and preserve absence. The notifier peeks only when the probe confirms presence; the recipient's own hab_inbox/hab_peek clears recipient_absent, and session_gone answers are spaced by absent_spacing_ms. 2026-11-21 (session-routing step 3): notify-product serves every sessions_dir config behind one wake; the doorbell opens after all sessions load; rings wake only the named unit; 410 only for a matching name with probe gone, 200 session_unconfirmed for unknown address, provisional, other name or no session, 400 for unreadable bodies; probe cut at 1.5 s and not reused; load refusals and OAuth grant conflicts; --config run is a product of one and requires as_address. Unit tests only. PR #277 preserves standalone --config run with optional as_address and its existing signed-ring response and logging. Multi-session product configs require canonical addresses, retain exact matching for 410, and stop before initiating a new check after shutdown. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-11-23: antigravity-cli entry (agy headless handoff after accept, fake agy_bin in tests). antigravity-desktop (2026-11-25, unit tests with a fake agentapi): precheck refuses an over-96-KiB prompt or unsafe spool before mark-read; accept writes one 0600 spool file (queued); hab:notify antigravity-relay claims via sending/ and sends once with agentapi send-message (done/failed/unknown/expired, never resent); conversation-file presence. 2026-11-29 (ADR-039, after #309): Dots/chatgpt-connector screen, the Claude channel and the Codex app_server route removed (old configs fail to load); peek-wait (hab_peek wait_secs 0-60, own peek channel, live-verified) and notify-long-poll (product without wake, default 20 s, 5-minute FULL_RESCAN_MS rescan; unit tests) added.",
       "read_scope": "full"
     },
     {
       "path": ".claude/skills/verify-hab/features/mcp-events.md",
-      "sha256": "1dbe5203c580052e826d97ef7b09b967558271e7fd6c225fd64bf9d8c299f7db",
+      "sha256": "2fdb1fe376e398b0b394cfcd4455d0e1166a5fc49bb087ba37eaf89ac1ff9f4b",
       "role": "normative",
       "review": "reviewed",
       "summary": "ADR-022 new-mail events recipe: opt-in ingress.events advertises events on the ingress agent /mcp only (405 elsewhere); events/subscribe with signed callback challenge, idempotent ID and clamped TTL; content-free signed hab.message.received doorbell leaving mail pending; same-eventId retries with backoff, 413/8th-failure skip, 410 delete; owner-only events.sqlite. Live checks need an owner-authorized public callback; the verify-hab loopback stack only proves absence, the rest is unit tests. ADR-024 (2026-11-17): events-outage and events-lapse sub-features. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-19: ADR-026（読まれない呼び鈴の鳴らし直しと inbox_reminder）を追記。 2026-11-19: 無視判定をメッセージごとの最初の受け取り時刻で行う。 2026-11-19: 未読は hab_inbox と同じ認可で数える。 2026-11-19 (ADR-029): events-operator sub-feature for operator-registered doorbells (unit/host tests; the stack has no ingress). 2026-11-19 ADR-030: events-quiet（受け取られた呼び鈴のメールが未読の間、新着を鳴らさず待たせる。quiet:false で無効）。 2026-11-21 (PR-7/ADR-032): events-recipient-absent sub-feature (410 session_gone counted absent_after times, hab_send refused with recipient_absent also on loopback, cleared by 2xx or a new subscription, status problem and recipient_absent_since); unit tests only, the stack has no doorbell. 2026-11-21 (ADR-032, PR #264): the Hermes notifier's session_probe confirms the bound Desktop session and reports 410 session_gone only for matching signed address and session metadata. Compressed ancestors require rebinding to the current ID. Unknown or unmatched rings return 200 session_unconfirmed and preserve absence. The notifier peeks only when the probe confirms presence; the recipient's own hab_inbox/hab_peek clears recipient_absent, and session_gone answers are spaced by absent_spacing_ms. 2026-11-21 (PR #259): the signed doorbell carries a session when available, and events-hook-missing covers hook addresses with no doorbell. 2026-11-21 (PR #267): a Bearer operator doorbell to api.anthropic.com (Claude scheduled task fire) also sends anthropic-version. PR #273 review verifies all startup config entries before applying registry precedence, applies registration sets atomically, and pauses callbacks whose secret is temporarily unavailable. A paused callback resumes with its previous cursor and absence; explicit removal clears scheduled repeats. Managed operator callbacks use immutable agent IDs, preserving the subscription and cursor through a live address rename. Admin operations display and use the current address, and a managed callback continues to shadow config for the same agent. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -208,7 +200,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/access-control.md",
-      "sha256": "4bd1e7f8a83b7f608d754a55bcb39a5a3d0fb8b14c7e6f17d3664b9597babe17",
+      "sha256": "262dee986135a21f2e36e81da93a76e09ccc48742ab503b7bd79a45599f0758e",
       "role": "normative",
       "review": "reviewed",
       "summary": "Wire recipe for absent/unknown bearer refusal (HTTP 401), exactly the four agent tools at /mcp and the seven delivery tools (with hab_peek and hab_mark_read, ADR-021) at /mcp/delivery for a known synthetic identity (ADR-020), no mutation after denied calls and sender-scoped receipt status; explicitly not production Auth0 binding. Clarifies that a valid unconnected credential still lists the full static catalog; authorization runs on tool call. Deny-all without credentials is the configured host path.",
@@ -216,7 +208,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/communication-boundary.md",
-      "sha256": "8c8e31784b15404b6c41ca63cb6cbe5f6294697b95b43aa8c71a1d8445c751c3",
+      "sha256": "eaf0d16d598fd43f2f26c387a67b57a566bb98a7dc0ae0f8e5ba5f99166b09e8",
       "role": "normative",
       "review": "reviewed",
       "summary": "Bounded native HTTP receive proof for three message kinds, independent pre-ACK SQLite body/original-request visibility of the agent SDK inbox, preserved untrusted content, empty reply outbox without an optional Task port in the HTTP fixtures, explicit source-authorized inbox reads, and a gotcha that coordinator working without runtime ID is not model evidence. Names src/agent-sdk as the sender/receiver home and notes the generic NATS port is gone. Scheduler is injected, identity synthetic; no model/approval/UI/deployment proof. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -224,7 +216,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/configured-host.md",
-      "sha256": "5296c4e93e0de98ab1174dabca61542f1b82fd7d1b05baf8e59a676bd013042c",
+      "sha256": "045e2b265b9a6e022bb4e47aa04f1f81e1e8f3cbfcbdf07608abb057730cb04d",
       "role": "normative",
       "review": "reviewed",
       "summary": "Shipped host and operator CLI recipe over the SQLite delivery store: fixed redacted refusal codes including retired-config, legacy JetStream journal and broker/pump sections, unrecognized limits.* keys, out-of-range registry limits, idempotent connect, credential/binding status, disconnect and group stop. ADR-024 (2026-11-17): admin-status inboxes with unread_waiting and doorbell_lapsed. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-21 (#252/#253): admin-session notes a provisional session follows a rename and is corrected at start; exact address lookup. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -242,15 +234,15 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/receive-ack.md",
-      "sha256": "4d892d0444b196d881dcc7470576176fa3280d5a5ff120b5b06b771ea34ae985",
+      "sha256": "1162bdcea015c643693f6fd585702b29e4a8ae96003e24aa360e02cad8838f7b",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Lease/poll/ACK wire cases, replay/refusal/redelivery, server audit and sender status. Clarifies that a new request_id after the lease is consumed is invalid_ack, while an open lease with a new request_id would ack. Separate recv-durable-save points to receiver commit-before-network-ACK proof; raw poll.json cannot establish durable inbox or processing. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
+      "summary": "Lease/poll/ACK wire cases, replay/refusal/redelivery, server audit and sender status. Clarifies that a new request_id after the lease is consumed is invalid_ack, while an open lease with a new request_id would ack. Separate recv-host-storage (renamed from recv-durable-save, 2026-11-29) proves only the host's delivery.sqlite rows (leased then acked in the boundary test, pending then acked in the roundtrip); recipient durable saving before ACK is out of scope since ADR-037 retired the agent SDK inbox; raw poll.json cannot establish durable inbox or processing. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
       "read_scope": "full"
     },
     {
       "path": ".claude/skills/verify-hab/features/resolve-address.md",
-      "sha256": "284992d74149e931aaf5ca6062500173a5a808fdf3551eaf5a55c148ea3e9be5",
+      "sha256": "5d19781ff1bc18653b94e8d16fb3cc20c1083b9a5758f07ca7b6b4e342c06781",
       "role": "normative",
       "review": "reviewed",
       "summary": "Real hab_resolve success/unknown/malformed recipes on POST /mcp/delivery: immutable recipient ID, canonical lowercase address, unknown_address for unregistered names (including after rename grace), and no delivery rights. Requires operation grant. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-19 (ADR-025): hab_discover directory lists every active registered address by default (other groups: names and state only); registry.discovery.directory group keeps the group-only list. Notes ADR-034 presence reasons and their tests.",
@@ -266,7 +258,7 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/send-message.md",
-      "sha256": "c7f7757c4f0618473c0c2a1e561a4e89e4fb3db5f553ed14b10f52e8b1eac69d",
+      "sha256": "9c48520de5c5590f806685f8458897ec0cc641c3c91cf93168824eb41371adde",
       "role": "normative",
       "review": "reviewed",
       "summary": "hab_submit/status recipes for receipt acceptance, idempotency conflict, kind_not_allowed with allowed_kinds, attachment-part refusal, sender-only status and pair-scoped threads; receipt/ACK describe delivery, not work completion. Documents replay-bound message IDs, deadlines up to seven days, and current self-send behavior. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
@@ -1055,7 +1047,7 @@
     },
     {
       "path": "verification/design/conflicts.md",
-      "sha256": "5c73c98c88a62a3d37247c82ac0c16236390a9a485c29bbad75729b7f37dec78",
+      "sha256": "0b280fd1179d56fed923b89e71e5bd85f5d6ae006ca44ed18ed3f237a85a4d97",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -1064,7 +1056,7 @@
     },
     {
       "path": "verification/design/design-principles.md",
-      "sha256": "5f2136fd5c077d79a1bae9d118cbd92f3353279f5e51898748621ccb8aae41a7",
+      "sha256": "82da9f630a35c0bbfc8e281919be1b7dc5b719d3b39d23275ec5d8c6e4ae2dd7",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead. HAB-A14 notes ADR-025/ADR-034 supersession.",
@@ -1073,7 +1065,7 @@
     },
     {
       "path": "verification/design/document-review.md",
-      "sha256": "324ea519551bb5beb651fd30c90e390c7a68929963a767ac47539b5ab68f7d07",
+      "sha256": "13a1f9695d3c1d95eadf972306eb313ae2639887cbb1a15f5979bfec7e9744ae",
       "role": "excluded",
       "review": "reviewed",
       "summary": "Generated HAB verification instructions/source-review synthesis, reviewed for scope, argv, evidence/cleanup and honest limitations; product requirements cite original adopted design instead.",
@@ -3253,12 +3245,6 @@
           "excerpt_sha256": "96f4584f351a4b408823481cc060a48357eafa510b13893d34681063aa39a068"
         },
         {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 40,
-          "end": 40,
-          "excerpt_sha256": "93fefc97b35e7ec9b21195d9955d57a24446d424a04a7902c19986449379c290"
-        },
-        {
           "path": "docs/a2a/a2a-host-preview.md",
           "start": 80,
           "end": 80,
@@ -3275,24 +3261,6 @@
           "start": 53,
           "end": 53,
           "excerpt_sha256": "914681150592ca70128edef81c86db45bf3936817bd0de52b7a7a0bc93efd051"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 45,
-          "end": 45,
-          "excerpt_sha256": "ea255e05abf5e83815c57a535b422d3c3e764369b08ecaaed6ec9907b872e88c"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 14,
-          "end": 14,
-          "excerpt_sha256": "961186fedf663b653ac0f6fbd4874d1e191ce3330ce7614dff6cb0c64a382dc1"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 39,
-          "end": 39,
-          "excerpt_sha256": "4075bc3973b18a65e431b372a697df5e4b563af478ab679392a81d74e5c386f0"
         },
         {
           "path": "docs/a2a/a2a-host-preview.md",
@@ -3479,7 +3447,7 @@
       "title": "Host-routed A2A completion is reply-attested and labelled",
       "statement": "The host-routed A2A entry has no engine evidence port. Recipient storage ACK leaves the Task SUBMITTED. A durable execution_accepted reply makes it WORKING, and a durable execution_result reply makes it COMPLETED (succeeded, with the result text as the only Artifact), FAILED or CANCELED; an expired or quarantined request with no reply becomes INPUT_REQUIRED until its reply window closes. A reply counts only when the configured recipient sent it, it references that Task's own host source message, its thread matches and its schema is exact. A reply counts only if it arrives before its request's expiry plus one day (the reply window); a later one is ACKed without a record and never changes the Task. By the owner's 2026-11-07 decision (ADR-016), a Task with no result applied when its reply window closes, whether SUBMITTED, WORKING or INPUT_REQUIRED, moves to the standard TASK_STATE_FAILED with no Artifact, `reason: \"result_window_expired\"` in its status message metadata and its public `hab` metadata, and a status message that starts with `result_window_expired` and says the outcome is unknown, because the recipient may or may not have executed the request; no custom A2A state is added and the Task never stays WORKING. The host receiver loop makes this transition without a caller read through bounded stable-key pages from the Task store's `overdue()`, starting when the earliest window closes; later pages and failed applies can require later cycles. A read after the window attempts the transition at once. A reply arriving afterwards never revives or changes the Task. FAILED with result_window_expired never claims that the recipient did not execute the request. A later reply with another engine Task ID, or a second terminal result with another state, is refused without replacing the saved Task. Every such Task's public metadata carries `attestation: \"recipient_reply\"`, and the Card and Artifact describe the result as the recipient's report. COMPLETED here claims no verification of the recipient's engine and never satisfies the evidence-verified rule of HAB-E02 and HAB-V12.",
       "rationale": "The host cannot read a remote recipient's engine. The label keeps a recipient's self-report from passing as independently verified execution.",
-      "scope": "Opt-in host A2A entry only. The preview composition with HabExecutionEvidence keeps HAB-E02. Covered in js-root by test/a2a-host.test.js; an actual product recipient's reply is not exercised. Its case \"a WORKING Task whose reply window closes without a result fails as result_window_expired, and a late result does not revive it\" ages the request two days while the host is stopped, waits for the stored Task to fail without a caller read, checks the reason, the outcome-unknown message and the empty Artifacts, and checks that a late result is ACKed without a record and leaves the status unchanged. Its case \"a Task whose reply window closes while the host runs fails within seconds, not at the next once-a-minute maintenance\" ages the request so that its window closes five seconds after a restart, after the restart's first maintenance pass, and checks that the stored Task fails within 20 seconds of that time without a read. A live drive cannot wait out the day (features/a2a-host.md a2a-window). A new unit control holds a pre-window result unconfirmed, reaches FAILED at the window, then confirms it and checks that it cannot revive the failed Task. It preserves the existing deadline semantics, not a new grace period. One-cycle timing is an unobstructed fixture claim, not a backlog guarantee.",
+      "scope": "Opt-in host A2A entry only. The preview composition with HabExecutionEvidence keeps HAB-E02. Covered in js-root by test/a2a-host.test.js; an actual product recipient's reply is not exercised. Its case \"a WORKING Task whose reply window closes without a result fails as result_window_expired, and a late result does not revive it\" ages the request two days while the host is stopped, waits for the stored Task to fail without a caller read, checks the reason, the outcome-unknown message and the empty Artifacts, and checks that a late result is ACKed without a record and leaves the status unchanged. Its case \"a Task whose reply window closes while the host runs fails within seconds, not at the next once-a-minute maintenance\" ages the request so that its window closes five seconds after a restart, after the restart's first maintenance pass, and checks that the stored Task fails within 20 seconds of that time without a read. A live drive cannot wait out the day; the features/a2a-host.md recipe that named this was deleted with the legacy A2A entry (ADR-037), so only the test covers it. A new unit control holds a pre-window result unconfirmed, reaches FAILED at the window, then confirms it and checks that it cannot revive the failed Task. It preserves the existing deadline semantics, not a new grace period. One-cycle timing is an unobstructed fixture claim, not a backlog guarantee.",
       "decision": "historical",
       "checks": [
         "js-root",
@@ -3505,18 +3473,6 @@
           "excerpt_sha256": "0dae67579a2ac58a441a35424a28678fd6d4409921611ab95508c1abd4a402cf"
         },
         {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 3,
-          "end": 3,
-          "excerpt_sha256": "8ea47f63b8b6de73ea4aec999a0bbbbf6c30e4d809147b136040785fa9b4bad8"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 43,
-          "end": 43,
-          "excerpt_sha256": "bcb8d40e75bb5104c7083f56113a1b2c2dbcd259d8bcc23c6a06503e6768b9b7"
-        },
-        {
           "path": "docs/a2a/a2a-host-preview.md",
           "start": 80,
           "end": 80,
@@ -3527,18 +3483,6 @@
           "start": 45,
           "end": 45,
           "excerpt_sha256": "c55f82351ad4648922e9c8e8ff652fda3c8addba0ab705081e0e4bd189db79cc"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 15,
-          "end": 15,
-          "excerpt_sha256": "1579883fb7fc97feb8ddab3cdca5172020fc5da97290d5ce441d820f1ab414c4"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 44,
-          "end": 44,
-          "excerpt_sha256": "15369aedd6d0db41639effdc3b7b73ac847ca0f21985614b3696f8261f2a6415"
         },
         {
           "path": "docs/hab-decisions.md",
@@ -3564,7 +3508,7 @@
           "path": ".claude/skills/verify-hab/SKILL.md",
           "start": 94,
           "end": 99,
-          "excerpt_sha256": "7fcdfae42b25e579c4bd3d9b0665df42ef7b81d0176ec96896d56f728a55f3fb"
+          "excerpt_sha256": "ad5867dae6c20c1aa3ce1400c97d44c10d2336f82647a848940172ff4a0a7e4b"
         },
         {
           "path": ".claude/skills/verify-hab/features/README.md",
@@ -3591,13 +3535,13 @@
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
           "start": 7,
           "end": 9,
-          "excerpt_sha256": "4d00f51738b7b98c441cbb27512b765a7e1f859feef45a03dbdde122034496a5"
+          "excerpt_sha256": "9428773c291f3d12fdc8a72cb6aad37cb41450ce4fddf4b8f442f3e0a8fa6418"
         },
         {
           "path": ".claude/skills/verify-hab/features/receive-ack.md",
           "start": 22,
           "end": 24,
-          "excerpt_sha256": "9d84db105e272c7dd20e64875e1827f86d361e40cbbd6c64fd9f5626fb11310f"
+          "excerpt_sha256": "7787accdf574df4469f9689ea46da3ee9177d63188ba4627a07cf73f63bd9566"
         }
       ]
     },
@@ -3615,8 +3559,8 @@
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
           "start": 3,
-          "end": 16,
-          "excerpt_sha256": "4033c6c3934d47c2c9d6b606cb7f50f4cafb8b74cf77d821456e9d5197761ac4"
+          "end": 15,
+          "excerpt_sha256": "65e6f7158c4c55fb9167c6c3d05d4176689273f0185af2d4afc8f79668919777"
         }
       ]
     },
@@ -3642,19 +3586,19 @@
     {
       "id": "HAB-V05",
       "title": "Coordinator working is not model evidence",
-      "statement": "Do not treat optional Task coordinator working state without runtime ID as evidence that the model ran.",
-      "rationale": "Scheduling/coordination progress differs from runtime acceptance or execution.",
-      "scope": "Optional Task path only; ordinary messaging has no Task requirement.",
-      "decision": "accepted",
+      "statement": "Retired (historical): the optional Task coordinator and Task path (src/task-bridge, legacy A2A) were deleted in ADR-037, and the boundary recipe's gotcha that stated this rule was removed with them. Original accepted statement, kept for provenance: Do not treat optional Task coordinator working state without runtime ID as evidence that the model ran.",
+      "rationale": "The removed Task path cannot be verified against code that no longer exists. Keeping the ID with its original text preserves provenance without enforcing it.",
+      "scope": "Removed optional Task path; no current scope.",
+      "decision": "historical",
       "checks": [
         "js-common-mcp"
       ],
       "citations": [
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
-          "start": 39,
-          "end": 39,
-          "excerpt_sha256": "3cf725e8aa8694c579d6e29f2c1f16e5c2c5e80ea035832861cf41ac4d83c94c"
+          "start": 36,
+          "end": 36,
+          "excerpt_sha256": "6f324510f3c43ec9db11f61a206fb33c51e4264b448577aa72e417b3f1628311"
         }
       ]
     },
@@ -3679,13 +3623,13 @@
           "path": ".claude/skills/verify-hab/SKILL.md",
           "start": 101,
           "end": 108,
-          "excerpt_sha256": "a713f3d9a222c8cea6257cfe452b3cf1a66d89356059a40e508141c4e07ea7c6"
+          "excerpt_sha256": "a6f9a6cd36761472af39bb8d906f7fa4792ee8237e874862e28af4d4b238a076"
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
           "start": 35,
           "end": 35,
-          "excerpt_sha256": "1f35490845293eab70cdf8e80f965c5dfdda959901472a32f50c4081cf157895"
+          "excerpt_sha256": "1f7a799af17a6a3d9defb92cde4e09221222144b388cdf66250ab2332fe31501"
         }
       ]
     },
@@ -3709,9 +3653,9 @@
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
-          "start": 27,
-          "end": 39,
-          "excerpt_sha256": "b5bbfacf83df3e78683464f6b56477511dd64c2ba76a3de8de8fb42fe91fe4d2"
+          "start": 31,
+          "end": 37,
+          "excerpt_sha256": "54004bff32a9db80a46abcea0a26959a5c94cc92f619d7beccea0967a60e4c15"
         }
       ]
     },
@@ -3786,8 +3730,8 @@
       "cwd": ".",
       "timeout_seconds": 180,
       "protocol": "node-tap",
-      "proves": "Native MCP HTTP + real recipient SQLite commit before ACK; question/notice/structured request retained with no Task/reply; explicit source-bound inbox_read and receive-only supervisor; coordinator working semantics.",
-      "limitations": "Synthetic verified actors and Task policies. Two injected scheduler cycles do not prove wall-clock periodicity, actual agent display/model/approval or residency. Tests overlap js-root; counts are not unique."
+      "proves": "Native MCP HTTP + the host's delivery.sqlite rows read through an independent read-only connection before and after ACK (leased with body, then acked with body purged); question/notice/structured request retained as passive data with no Task or automatic reply; catalog sizes.",
+      "limitations": "Synthetic verified actors. Proves host-side storage only, not recipient durable saving, actual agent display/model/approval or residency. Tests overlap js-root; counts are not unique."
     },
     {
       "id": "js-process-crash",
@@ -4796,20 +4740,20 @@
         "HAB-V09",
         "HAB-V10"
       ],
-      "resolution": "No. Corrected wire recipe explicitly does not save receiver state; only independent pre-network-ACK SQLite/body/request evidence supports durable receiver claims.",
+      "resolution": "No. The raw wire recipe saves no receiver state and proves only HAB wire behavior. A recipient durable-save claim needs independent evidence that the recipient committed the body to its own store before the network ACK. Since ADR-037 retired the agent SDK receiver inbox, no current recipe produces that evidence, so recipient durable saving is out of scope here and stays unverified. The boundary recipe's independent read-only reads of the host's delivery.sqlite (leased with its body before hab_ack and acked with the body purged in test/common-mcp-boundary.test.js; pending with its body and then acked in mcp-durable-roundtrip.mjs) prove host-side storage only. receive-ack.md names that check recv-host-storage, not a receiver save.",
       "classification": "wire-versus-recipient-storage evidence",
       "citations": [
         {
           "path": ".claude/skills/verify-hab/features/receive-ack.md",
           "start": 22,
           "end": 24,
-          "excerpt_sha256": "9d84db105e272c7dd20e64875e1827f86d361e40cbbd6c64fd9f5626fb11310f"
+          "excerpt_sha256": "7787accdf574df4469f9689ea46da3ee9177d63188ba4627a07cf73f63bd9566"
         },
         {
           "path": ".claude/skills/verify-hab/features/communication-boundary.md",
           "start": 7,
           "end": 9,
-          "excerpt_sha256": "4d00f51738b7b98c441cbb27512b765a7e1f859feef45a03dbdde122034496a5"
+          "excerpt_sha256": "9428773c291f3d12fdc8a72cb6aad37cb41450ce4fddf4b8f442f3e0a8fa6418"
         }
       ]
     },
@@ -5015,8 +4959,8 @@
         },
         {
           "path": "docs/hab-decisions.md",
-          "start": 301,
-          "end": 301,
+          "start": 311,
+          "end": 311,
           "excerpt_sha256": "0dae67579a2ac58a441a35424a28678fd6d4409921611ab95508c1abd4a402cf"
         }
       ]
@@ -5074,7 +5018,7 @@
         "HAB-E20",
         "HAB-D20"
       ],
-      "resolution": "FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the features/a2a-host.md gotcha and the preview say the outcome is unknown. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.",
+      "resolution": "FAILED with result_window_expired. The owner decided on 2026-11-07 (ADR-016) that such a Task moves to the standard FAILED state rather than staying WORKING, with no custom A2A state, and that its status says the recipient may or may not have executed it. The superseded WORKING sentence in HAB-E20 is replaced by the transition, its reason metadata, the outcome-unknown message, the empty Artifacts and the rule that a late reply never changes the Task; HAB-D20 states the bounded host receiver work, scheduled at window closure and subsequent page/retry cycles, that makes the transition through the Task store's overdue() without a caller read. FAILED here does not claim non-execution: the preview says the outcome is unknown. The features/a2a-host.md recipe that also said so was deleted when ADR-037 retired the legacy A2A entry, so its two citations were removed. test/a2a-host.test.js covers the transition and the late result in js-root. HAB-E02 and HAB-V12 keep the preview composition's evidence-verified rule unchanged.",
       "classification": "explicit-authority",
       "citations": [
         {
@@ -5088,18 +5032,6 @@
           "start": 125,
           "end": 127,
           "excerpt_sha256": "f4d2cf949bb0fff2f549aae73d03cf6434bef6e39b950bac277a9b07b1c9eb98"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 15,
-          "end": 15,
-          "excerpt_sha256": "1579883fb7fc97feb8ddab3cdca5172020fc5da97290d5ce441d820f1ab414c4"
-        },
-        {
-          "path": ".claude/skills/verify-hab/features/a2a-host.md",
-          "start": 44,
-          "end": 44,
-          "excerpt_sha256": "15369aedd6d0db41639effdc3b7b73ac847ca0f21985614b3696f8261f2a6415"
         }
       ]
     },

@@ -7,7 +7,7 @@ description: Launch and drive HAB (hiraoku-agent-base) the way a connected agent
 
 HAB is a personal agent hub. Its user-facing surfaces today are:
 
-1. **HAB MCP over HTTP** (primary). Agents call `hab_send`, `hab_inbox`, `hab_reply`, `hab_status` on `POST /mcp` (ADR-020); this is what Grok Bot / Dots / Hermes use. The agent SDK and the receive service call `hab_resolve`, `hab_submit`, `hab_status`, `hab_poll`, `hab_ack` on `POST /mcp/delivery` with the same token; the arrival notifier (ADR-021) calls `hab_peek` and `hab_mark_read` there.
+1. **HAB MCP over HTTP** (primary). Agents call `hab_send`, `hab_inbox`, `hab_reply`, `hab_status` on `POST /mcp` (ADR-020); this is what Grok Bot / Dots / Hermes use. Low-level delivery clients (`src/hab/delivery-mcp-client.ts`) call `hab_resolve`, `hab_submit`, `hab_status`, `hab_poll`, `hab_ack` on `POST /mcp/delivery` with the same token; the arrival notifier (ADR-021) calls `hab_peek` and `hab_mark_read` there.
 2. **Enrollment terminal** (`npm run demo:hab-enrollment -- --interactive`). A human picks a product, reserves `<bot_name>@<agent_name>.hab` (`agent_name` is the product slug), binds and activates it.
 3. **Configured host** (`npm run hab:host`). Without connected credentials it stays deny-all for agent work. Drive connect/disconnect and refusals with `configured.sh` per [features/configured-host.md](features/configured-host.md).
 
@@ -72,7 +72,7 @@ Build a valid message (replay-bound id `rm1.<ms>.<32hex>`, one-hour deadline):
 MSG=$($S/new-message.sh "$RUN" b "hello from a")       # to agent b; optional 4th arg kind: question|answer|notice
 ```
 
-The following raw round trip proves HAB wire semantics only. Saving `poll.json` and inspecting server ACK state do not prove recipient durable storage. For committed receiver storage before ACK, run `npm run test:communication-boundary` per [the boundary recipe](features/communication-boundary.md), which uses the agent SDK's DurableReceiver and SQLiteInbox (`src/agent-sdk/receiver.ts`, `src/agent-sdk/sqlite-inbox.ts`) and an independent SQLite read before network ACK.
+The following raw round trip proves HAB wire semantics only. For the full common MCP boundary check — native loopback HTTP `hab_submit`/`hab_poll`/`hab_ack`/`hab_status` with independent read-only `delivery.sqlite` inspection before and after ACK, AST dependency closure (`communication-boundary.mjs`), and the combined `/mcp/delivery` + `/mcp` roundtrip (`mcp-durable-roundtrip.mjs`) — follow [the boundary recipe](features/communication-boundary.md).
 
 Raw wire round trip (a → b):
 
@@ -92,7 +92,7 @@ Feature-by-feature recipes: [`features/README.md`](features/README.md).
 ## Evidence
 
 - Where: `$RUN/evidence/` (numbered `NNN-*` in call order, plus `audit.jsonl`, `stack.log`).
-- Exercise the user path through MCP HTTP using `mcp.sh`, or the owned protocol fixtures in the boundary recipe. Enrollment uses the terminal in tmux. Durable receiver proof uses the real agent SDK client and SQLiteInbox (`src/agent-sdk`) with independent readback. Do not write DB rows or edit `state.json` to make a drive pass.
+- Exercise the user path through MCP HTTP using `mcp.sh`, or the owned protocol fixtures in the boundary recipe. Enrollment uses the terminal in tmux. Boundary proof uses `DeliveryMcpClient` (`src/hab/delivery-mcp-client.ts`) and independent read-only SQLite snapshots of `delivery.sqlite`. Do not write DB rows or edit `state.json` to make a drive pass.
 - Capture the action **and** the resulting state: the request/response of the action, then a second, independent view — another agent's tool call (e.g. sender `hab_status` after receiver `hab_ack`) and `inspect.mjs` (read-only snapshot of the Registry and the delivery store: agents, bindings, messages, deliveries with state/generation, delivery audit events, ack receipt count; bodies omitted).
 - Check side effects, not just the response: delivery rows and audit events in `inspect.mjs`, gateway categories (`request`, `authenticated` with the connection ID, `method` with the fixed MCP method code, `tool_started`, `tool_succeeded`, …) in `audit.jsonl`.
 - Mocks: only identity is synthetic (static bearer → synthetic verified connection), because Auth0/production identity binding is not built yet. Storage, HTTP, MCP framing, registry authorization and enrollment are the real code.
@@ -105,7 +105,7 @@ $S/cleanup.sh "$RUN"               # stop our stack (by pid file, never by name)
 $S/cleanup.sh "$RUN" --stop-only   # stop only; keep DBs for a restart test
 ```
 
-It kills only the pid in `stack.pid`, and only if that pid's command line is `stack.mjs <this run dir>`; a stale pid file is removed without killing anything. After cleanup, `ls "$RUN/evidence"` must still list the proof. Run cleanup after every failed attempt too. For the enrollment terminal, kill only the tmux session you named (`tmux kill-session -t <name>`); the demo deletes its own temp DB on exit.
+It kills only the pid in `stack.pid`, and only if that pid's command line is `stack.mjs` with a run-dir argument that resolves to this run dir (`_ours.sh` compares physical paths, so `/tmp` vs `/private/tmp` or a symlink still match; the argument is read back from `ps`, so it must have no whitespace: `stack.mjs` refuses such an argument, and `launch.sh`, which passes the physical path, also refuses a run dir whose physical path has spaces, before creating anything). A live pid that is not ours keeps both its pid file and `instance/`; a stale pid file is removed without killing anything. After cleanup, `ls "$RUN/evidence"` must still list the proof. Run cleanup after every failed attempt too. For the enrollment terminal, kill only the tmux session you named (`tmux kill-session -t <name>`); the demo deletes its own temp DB on exit.
 
 ## Helpers
 
@@ -118,11 +118,9 @@ It kills only the pid in `stack.pid`, and only if that pid's command line is `st
 | `inspect.mjs`    | `node $S/inspect.mjs <run-dir> [label]`                                  | read-only DB snapshot, saved as evidence       |
 | `cleanup.sh`     | `$S/cleanup.sh <run-dir> [--stop-only]`                                  | stop what this run started, keep evidence      |
 | `stack.mjs`      | (via `launch.sh`) `node $S/stack.mjs <run-dir> [port]`                   | the scaffolding host                           |
-| `configured.sh`  | `$S/configured.sh <run-dir> start [port] \| admin <args> \| restart \| stop` | shipped host + operator CLI (`HAB_VERIFY_A2A=1` adds A2A) |
-| `a2a.sh`         | `$S/a2a.sh <run-dir> <x\|a\|b\|none\|BAD> <SendMessage\|GetTask\|card> ['<json>']` | one A2A call to the configured host, saved as evidence |
-| `new-reply.sh`   | `$S/new-reply.sh <poll-file> <execution_accepted\|execution_result> <task-id> [state] [result]` | print `hab_submit` arguments replying to a polled request |
+| `configured.sh`  | `$S/configured.sh <run-dir> start [port] \| admin <args> \| restart \| stop` | shipped host + operator CLI                    |
 
 ## Other surfaces
 
 - **Unit/integration suites** (`npm test`, `npm run test:hab-integration`) are not a substitute for this skill's proof; run them in addition.
-- The retired fixed-port Task Hub entry (`src/server.ts` on `127.0.0.1:8787`) is gone from this tree. Do not look for it. Use the configured host path above for deny-all and operator CLI proof. Auth0-backed production identity remains out of reach locally.
+- The retired fixed-port Task Hub entry (`src/server.ts` on `127.0.0.1:8787`), first-generation receive adapters (`src/adapter-host`, `ReceiveSupervisor`, `hab:reply-watch`, ADR-036), and legacy `connectivity_check` A2A host entry (`src/a2a`, `src/host/a2a.ts`, `src/agent-sdk`, ADR-037) are gone from this tree. Do not look for them. Use the configured host path above for deny-all and operator CLI proof. Auth0-backed production identity remains out of reach locally.

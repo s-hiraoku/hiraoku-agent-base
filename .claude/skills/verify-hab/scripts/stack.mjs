@@ -26,6 +26,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -50,7 +51,17 @@ if (!runArg) {
   process.stderr.write("usage: node stack.mjs <run-dir> [port]\n");
   process.exit(2);
 }
-const run = resolve(runArg),
+// doctor.sh and cleanup.sh find this process by the run-dir argument in its command
+// line, which ps prints space-joined: only that argument must have no whitespace. The
+// cwd a relative argument resolves against, or a symlink target, may (is_our_stack
+// quotes both); launch.sh, which passes the physical path as the argument, checks it.
+if (/\s/.test(runArg)) {
+  process.stderr.write("run_dir_whitespace: pick a run dir without spaces\n");
+  process.exit(2);
+}
+const rawRun = resolve(runArg);
+mkdirSync(rawRun, { recursive: true, mode: 0o700 });
+const run = realpathSync(rawRun),
   instance = join(run, "instance"),
   evidence = join(run, "evidence");
 mkdirSync(instance, { recursive: true, mode: 0o700 });
