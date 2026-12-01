@@ -19,8 +19,8 @@ approval_branch = "main"
 
 [delegation]
 mode = "propose_pr"
-allowed_paths = ["src/**", "test/**", "scripts/**"]
-forbidden_paths = [".garden/**", "docs/specs/**", ".github/workflows/**"]
+allowed_paths = ["src/**", "test/**"]
+forbidden_paths = [".garden/**", "docs/specs/**", ".github/workflows/**", "scripts/**"]
 max_retries = 2
 max_duration_sec = 600
 max_cost_usd = 2.0
@@ -96,8 +96,50 @@ id = "emit_report"
 type = "report"
 kind = "auto"
 
+[flows.implement_issue]
+description = "garden work / garden worker の既定フロー。既存チェックが緑の一般 Issue でも src/**・test/** に実装とテストを追加し、保護下の toolchain・relay_e2e 検証を通して PR 提案する"
+scope = "all_specs"
+
+[[flows.implement_issue.steps]]
+id = "check_toolchain"
+type = "check"
+check = "toolchain"
+on_fail = "escalate"
+on_inconclusive = "escalate"
+
+[[flows.implement_issue.steps]]
+id = "implement"
+type = "agent"
+agent = "codex"
+run_on_demand = false
+
+[[flows.implement_issue.steps]]
+id = "check_relay"
+type = "check"
+check = "relay_e2e"
+on_fail = "fix_and_retry"
+fix_step = "fix_relay"
+max_retries = 2
+on_inconclusive = "escalate"
+
+[[flows.implement_issue.steps]]
+id = "fix_relay"
+type = "agent"
+agent = "codex"
+run_on_demand = true
+
+[[flows.implement_issue.steps]]
+id = "final_gate"
+type = "gate"
+require_checks = ["toolchain", "relay_e2e"]
+
+[[flows.implement_issue.steps]]
+id = "emit_report"
+type = "report"
+kind = "auto"
+
 [flows.verify_and_fix]
-description = "承認済み仕様に基づき HAB を検証し、許可範囲内の不具合を codex で修正・再検証して PR 提案する"
+description = "既存の relay_e2e が失敗している状態の修復専用フロー（既存チェックが緑の一般 Issue には implement_issue を使う）"
 scope = "all_specs"
 
 [[flows.verify_and_fix.steps]]
