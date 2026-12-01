@@ -87,7 +87,7 @@ Tests alone are not sufficient verification. A PR is verified only when its unit
 各実地確認は、Mac mini 上で PR の head から行う。
 
 - [ ] `git fetch origin <head-branch> && git checkout <head SHA>`。
-- [ ] verify-hab の `launch.sh` で検証用スタックを起動し、`DOCTOR_OK` を待つ。Node は 26.13.1 を使う。
+- [ ] チェックアウトした PR の `.node-version` に記載された Node.js を有効にし、`node --version` で一致を確認する。verify-hab の `launch.sh` で検証用スタックを起動し、`DOCTOR_OK` を待つ。
 - [ ] 入力は `mcp.sh` と HTTP の要求だけで行い、DB は `inspect.mjs` と `sqlite3` の読み取り専用で見る。
 - [ ] 証拠は `$RUN/evidence/` と、実機確認の HAB 監査記録（`audit.jsonl`）の行で残す。
 
