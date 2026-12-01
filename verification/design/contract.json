@@ -1289,7 +1289,7 @@
     },
     {
       "path": "docs/plans/receive-show-act-plan.md",
-      "sha256": "1630ac10274613bc8ac8874d6556d16bde36392280adef8812f673fb3d509744",
+      "sha256": "55ae12ec724a7a8a72a7c8b853f6d8e8f6bfeebebf56694d58747e0058a78812",
       "role": "context",
       "review": "reviewed",
       "summary": "Plan (not yet executed) for establishing receive/show/act across agents: PR order, dependencies, per-PR build and verification, owner decisions, and 2026-11-20 prototype evidence. A plan, not a decision; ADR-032 would record decisions."
