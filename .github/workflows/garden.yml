@@ -29,7 +29,7 @@ jobs:
     with:
       flow: ${{ inputs.flow || (github.event_name == 'pull_request' && 'auto' || 'verify_relay') }}
       issue_number: ${{ github.event.pull_request.number || github.event.issue.number || 0 }}
-      nursery_ref: "v0.1.0"
+      nursery_ref: "v0.2.0"
       node_version_file: .node-version
 
   feedback:
@@ -40,4 +40,4 @@ jobs:
     uses: s-hiraoku/hiraoku-software-garden/.github/workflows/garden-feedback-reusable.yml@v0.2.0
     with:
       issue_number: ${{ github.event.issue.number }}
-      nursery_ref: "v0.1.0"
+      nursery_ref: "v0.2.0"
