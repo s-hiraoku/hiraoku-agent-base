@@ -9,6 +9,10 @@ name = "pstack"
 ref = "7a583913eb1b8d1a0ee76753d1a2cf072e7b54f9"
 skills = ["create-verification-skill", "maintain-verification-skill"]
 
+[[common_harnesses]]
+name = "mattpocock-skills"
+ref = "6f7f7831a625f040a8e06a0e7954826b87ce775a"
+
 [target_harness]
 name = "hab-message-relay-harness"
 version = 2

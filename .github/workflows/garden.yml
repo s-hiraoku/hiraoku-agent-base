@@ -25,11 +25,11 @@ jobs:
       (github.event.issue.pull_request != null &&
        startsWith(github.event.comment.body, '/garden resume') &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
-    uses: s-hiraoku/hiraoku-software-garden/.github/workflows/garden-reusable.yml@v0.2.0
+    uses: s-hiraoku/hiraoku-software-garden/.github/workflows/garden-reusable.yml@692ce6c4bc197259d463a48cf7c76641e17b90f0
     with:
       flow: ${{ inputs.flow || (github.event_name == 'pull_request' && 'auto' || 'verify_relay') }}
       issue_number: ${{ github.event.pull_request.number || github.event.issue.number || 0 }}
-      nursery_ref: "v0.2.0"
+      nursery_ref: "692ce6c4bc197259d463a48cf7c76641e17b90f0"
       node_version_file: .node-version
 
   feedback:
@@ -37,7 +37,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       startsWith(github.event.comment.body, '/garden feedback') &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
-    uses: s-hiraoku/hiraoku-software-garden/.github/workflows/garden-feedback-reusable.yml@v0.2.0
+    uses: s-hiraoku/hiraoku-software-garden/.github/workflows/garden-feedback-reusable.yml@692ce6c4bc197259d463a48cf7c76641e17b90f0
     with:
       issue_number: ${{ github.event.issue.number }}
-      nursery_ref: "v0.2.0"
+      nursery_ref: "692ce6c4bc197259d463a48cf7c76641e17b90f0"
