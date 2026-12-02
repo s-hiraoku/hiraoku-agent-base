@@ -43,6 +43,12 @@ required_evidence = ["hab-mvp-result.json"]
 inconclusive_exit_codes = [75]
 status = "active"
 
+[agents.antigravity]
+adapter = "antigravity"
+command = ["agy", "--sandbox", "--dangerously-skip-permissions", "--new-project", "--output-format", "text", "-p", "{prompt}"]
+timeout_sec = 240
+max_cost_usd = 1.5
+
 [agents.codex]
 adapter = "codex"
 command = ["codex", "exec", "--ignore-user-config", "--sandbox", "workspace-write", "--ephemeral", "--color", "never", "-"]
@@ -110,7 +116,7 @@ on_inconclusive = "escalate"
 [[flows.implement_issue.steps]]
 id = "implement"
 type = "agent"
-agent = "codex"
+agent = "antigravity"
 run_on_demand = false
 
 [[flows.implement_issue.steps]]
@@ -125,7 +131,7 @@ on_inconclusive = "escalate"
 [[flows.implement_issue.steps]]
 id = "fix_relay"
 type = "agent"
-agent = "codex"
+agent = "antigravity"
 run_on_demand = true
 
 [[flows.implement_issue.steps]]
@@ -161,7 +167,7 @@ on_inconclusive = "escalate"
 [[flows.verify_and_fix.steps]]
 id = "fix_relay"
 type = "agent"
-agent = "codex"
+agent = "antigravity"
 run_on_demand = true
 
 [[flows.verify_and_fix.steps]]
