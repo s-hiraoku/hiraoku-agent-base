@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ContractError,
   parseSubmission,
   comparisonMaterial,
   DELIVERY_TTL_MS,
@@ -212,4 +213,111 @@ test("a replay-bound ID carries its first send time and allows any deadline up t
   assert.equal(parseSubmission(week, limits).message_id, id);
   // The ID's time must be the message's own first send time.
   rejects({ ...week, first_sent_at: "2030-01-01T00:00:00.001Z" });
+});
+
+test("makeReplayBoundMessageId validates timestamps and entropy boundaries", () => {
+  const validEntropy = "0123456789abcdef".repeat(2);
+  const validSentAt = "2030-01-01T00:00:00.000Z";
+  const assertInvalidContract = (fn) =>
+    assert.throws(
+      fn,
+      (e) => e instanceof ContractError && e.code === "invalid_contract",
+    );
+
+  // Epoch zero is accepted and encodes timestamp 0.
+  assert.equal(
+    makeReplayBoundMessageId("1970-01-01T00:00:00.000Z", validEntropy),
+    `rm1.0.${validEntropy}`,
+  );
+
+  // Invalid entropy values: uppercase hex, wrong length, non-hex, non-string.
+  for (const badEntropy of [
+    "A".repeat(32),
+    "a".repeat(31) + "A",
+    "a".repeat(31),
+    "a".repeat(33),
+    "g".repeat(32),
+    "a".repeat(31) + "-",
+    "",
+    null,
+    undefined,
+    12345,
+  ]) {
+    assertInvalidContract(() =>
+      makeReplayBoundMessageId(validSentAt, badEntropy),
+    );
+  }
+
+  // Invalid and pre-epoch timestamps.
+  for (const badSentAt of [
+    "1969-12-31T23:59:59.999Z",
+    "not-a-timestamp",
+    "2030-01-01T00:00:00Z",
+    "2030-02-30T00:00:00.000Z",
+    "",
+    null,
+    undefined,
+    0,
+  ]) {
+    assertInvalidContract(() =>
+      makeReplayBoundMessageId(badSentAt, validEntropy),
+    );
+  }
+});
+
+test("replayBoundSentAt parses epoch zero and rejects malformed or non-string values", () => {
+  const entropy = "a".repeat(32);
+  assert.equal(replayBoundSentAt(`rm1.0.${entropy}`), 0);
+
+  for (const invalid of [
+    null,
+    undefined,
+    0,
+    123456,
+    {},
+    `rm1.01.${entropy}`,
+    `rm1.00.${entropy}`,
+    `rm2.0.${entropy}`,
+    `rm1.0.${"A".repeat(32)}`,
+    `rm1.0.${"a".repeat(31)}`,
+    `rm1.0.${"a".repeat(33)}`,
+    `rm1.0.${"g".repeat(32)}`,
+    `rm1.-1.${entropy}`,
+    `rm1.${Number.MAX_SAFE_INTEGER + 1}.${entropy}`,
+  ]) {
+    assert.equal(replayBoundSentAt(invalid), undefined);
+  }
+});
+
+test("isReplayBoundMessageId rejects non-string IDs and non-safe-integer deadlines", () => {
+  const validEntropy = "b".repeat(32);
+  const epochId = `rm1.0.${validEntropy}`;
+  const validId = makeReplayBoundMessageId(
+    "2030-01-01T00:00:00.000Z",
+    validEntropy,
+  );
+  const validExpiry = Date.parse("2030-01-01T01:00:00.000Z");
+
+  assert.equal(isReplayBoundMessageId(epochId, 1), true);
+  assert.equal(isReplayBoundMessageId(epochId, 0), false);
+
+  for (const nonStringId of [null, undefined, 0, 123, {}, []]) {
+    assert.equal(isReplayBoundMessageId(nonStringId, validExpiry), false);
+  }
+
+  for (const badExpiry of [
+    NaN,
+    Infinity,
+    -Infinity,
+    1.5,
+    validExpiry + 0.5,
+    Number.MAX_SAFE_INTEGER + 1,
+    "2030-01-01T01:00:00.000Z",
+    String(validExpiry),
+    null,
+    undefined,
+  ]) {
+    assert.equal(isReplayBoundMessageId(validId, badExpiry), false);
+    assert.equal(isReplayBoundMessageId(epochId, badExpiry), false);
+  }
 });
