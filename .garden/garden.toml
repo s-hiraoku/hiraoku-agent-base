@@ -2,7 +2,7 @@ schema_version = 1
 
 [template]
 name = "cli"
-version = 1
+version = 2
 
 [common_harness]
 name = "pstack"
@@ -65,121 +65,6 @@ command = ["claude", "-p", "--output-format", "json", "--permission-mode", "acce
 timeout_sec = 180
 max_cost_usd = 1.5
 
-[[triggers]]
-id = "pr-verify"
-event = "pull_request"
-flow = "verify_relay"
-[triggers.conditions]
-actions = ["opened", "synchronize"]
-
-[flows.verify_relay]
-description = "承認済み仕様に基づき、変更を加えずに HAB ローカルMVPの送受信を確認する"
-scope = "all_specs"
-
-[flows.verify_relay.delegation]
-mode = "observe_only"
-allowed_paths = []
-max_retries = 0
-max_cost_usd = 0.0
-
-[[flows.verify_relay.steps]]
-id = "check_toolchain"
-type = "check"
-check = "toolchain"
-on_fail = "escalate"
-on_inconclusive = "escalate"
-
-[[flows.verify_relay.steps]]
-id = "check_relay"
-type = "check"
-check = "relay_e2e"
-on_fail = "escalate"
-on_inconclusive = "escalate"
-
-[[flows.verify_relay.steps]]
-id = "final_gate"
-type = "gate"
-require_checks = ["toolchain", "relay_e2e"]
-
-[[flows.verify_relay.steps]]
-id = "emit_report"
-type = "report"
-kind = "auto"
-
-[flows.implement_issue]
-description = "garden work / garden worker の既定フロー。既存チェックが緑の一般 Issue でも src/**・test/** に実装とテストを追加し、保護下の toolchain・relay_e2e 検証を通して PR 提案する"
-scope = "all_specs"
-
-[[flows.implement_issue.steps]]
-id = "check_toolchain"
-type = "check"
-check = "toolchain"
-on_fail = "escalate"
-on_inconclusive = "escalate"
-
-[[flows.implement_issue.steps]]
-id = "implement"
-type = "agent"
-agent = "antigravity"
-run_on_demand = false
-
-[[flows.implement_issue.steps]]
-id = "check_relay"
-type = "check"
-check = "relay_e2e"
-on_fail = "fix_and_retry"
-fix_step = "fix_relay"
-max_retries = 2
-on_inconclusive = "escalate"
-
-[[flows.implement_issue.steps]]
-id = "fix_relay"
-type = "agent"
-agent = "antigravity"
-run_on_demand = true
-
-[[flows.implement_issue.steps]]
-id = "final_gate"
-type = "gate"
-require_checks = ["toolchain", "relay_e2e"]
-
-[[flows.implement_issue.steps]]
-id = "emit_report"
-type = "report"
-kind = "auto"
-
-[flows.verify_and_fix]
-description = "既存の relay_e2e が失敗している状態の修復専用フロー（既存チェックが緑の一般 Issue には implement_issue を使う）"
-scope = "all_specs"
-
-[[flows.verify_and_fix.steps]]
-id = "check_toolchain"
-type = "check"
-check = "toolchain"
-on_fail = "escalate"
-on_inconclusive = "escalate"
-
-[[flows.verify_and_fix.steps]]
-id = "check_relay"
-type = "check"
-check = "relay_e2e"
-on_fail = "fix_and_retry"
-fix_step = "fix_relay"
-max_retries = 2
-on_inconclusive = "escalate"
-
-[[flows.verify_and_fix.steps]]
-id = "fix_relay"
-type = "agent"
-agent = "antigravity"
-run_on_demand = true
-
-[[flows.verify_and_fix.steps]]
-id = "final_gate"
-type = "gate"
-require_checks = ["toolchain", "relay_e2e"]
-
-[[flows.verify_and_fix.steps]]
-id = "emit_report"
-type = "report"
-kind = "auto"
+[workflow]
+default_agent = "antigravity"
+flow_skill = "garden-flow"
