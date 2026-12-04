@@ -1,6 +1,10 @@
 # Daily online SQLite + config backup service for HAB Host (ADR-040).
-# Triggered by `hab-backup.timer`. Uses `VACUUM INTO` so backups are consistent while `hab-host` runs.
+# Triggered by `hab-backup.timer`. Acquires a read-only cross-database `BEGIN IMMEDIATE`
+# snapshot barrier across host SQLite DBs (rolling back without writes) while `VACUUM INTO`
+# produces consistent point-in-time snapshots while `hab-host` runs.
 #
+# `/var/lib/hab/state` is listed in `ReadWritePaths` because SQLite requires write access to
+# acquire the cross-DB writer barrier and attach WAL `-shm` files cleanly; no source data is mutated.
 # Backup destination `/var/backups/hab` must exist, be 0700, and be owned by `hab:hab`.
 # For off-host disaster recovery, sync `/var/backups/hab` to encrypted object storage separately.
 
@@ -19,7 +23,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadOnlyPaths=/opt/hab/release /etc/hab /var/lib/hab/state
-ReadWritePaths=/var/backups/hab
+ReadOnlyPaths=/opt/hab/release /etc/hab
+ReadWritePaths=/var/backups/hab /var/lib/hab/state
 StandardOutput=journal
 StandardError=journal

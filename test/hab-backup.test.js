@@ -116,6 +116,54 @@ test("createHostBackup refuses a running host by default, supports --allow-runni
   assert.equal(verifyHostBackup(offlineOut).ok, true);
 });
 
+test("createHostBackup enforces a cross-database write barrier and refuses torn snapshots when a DB writer is active", async (t) => {
+  const f = await fixture(t);
+  const host = await startHost(f.configPath);
+  t.after(() => host.close());
+
+  // Hold an active write transaction on delivery.sqlite so the cross-DB barrier cannot complete.
+  const writer = new DatabaseSync(join(f.config.directory, "delivery.sqlite"), {
+    timeout: 5000,
+  });
+  writer.exec("BEGIN IMMEDIATE");
+  t.after(() => {
+    try {
+      writer.exec("ROLLBACK");
+    } catch {
+      // Already rolled back in test body.
+    }
+    writer.close();
+  });
+
+  const blockedOut = join(makeTempDir(t, "hab-bak-barrier-"), "snap");
+  assert.throws(
+    () =>
+      createHostBackup({
+        configPath: f.configPath,
+        outDir: blockedOut,
+        allowRunning: true,
+        lockTimeoutMs: 50,
+      }),
+    (err) =>
+      err instanceof HostBackupError &&
+      err.code === "snapshot_barrier_busy" &&
+      err.detail === "delivery.sqlite",
+  );
+  // Failing to acquire the cross-DB barrier must leave no partial output directory behind.
+  assert.equal(existsSync(blockedOut), false);
+
+  // Releasing the writer lets the coordinated online snapshot succeed immediately.
+  writer.exec("ROLLBACK");
+  const ok = createHostBackup({
+    configPath: f.configPath,
+    outDir: blockedOut,
+    allowRunning: true,
+    lockTimeoutMs: 1000,
+  });
+  assert.equal(ok.online, true);
+  assert.equal(verifyHostBackup(blockedOut).ok, true);
+});
+
 test("verifyHostBackup rejects checksum tamper, extra files, permissive modes, and corrupted SQLite DBs", async (t) => {
   const f = await fixture(t);
   const host = await startHost(f.configPath);

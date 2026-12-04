@@ -215,6 +215,51 @@ function assertHostStopped(stateDir: string): void {
   }
 }
 
+/**
+ * Acquires a `BEGIN IMMEDIATE` writer barrier on every existing host SQLite database in
+ * canonical order so no host or admin process can commit cross-database mutations (for
+ * example, enrolling a new agent in `registry.sqlite` and accepting mail in `delivery.sqlite`)
+ * while `VACUUM INTO` snapshots each database. Readers remain unblocked in both WAL and
+ * rollback-journal modes, and every barrier is rolled back without mutating source DBs.
+ */
+function withCrossDatabaseSnapshotBarrier<T>(
+  dbPaths: readonly string[],
+  timeoutMs: number,
+  action: () => T,
+): T {
+  const locks: DatabaseSync[] = [];
+  try {
+    for (const dbPath of dbPaths) {
+      assertPrivateRegularFile(dbPath, "source_file_unsafe");
+      let db: DatabaseSync | undefined;
+      try {
+        db = new DatabaseSync(dbPath, { timeout: timeoutMs });
+        db.exec("BEGIN IMMEDIATE");
+        locks.push(db);
+      } catch (error) {
+        db?.close();
+        throw new HostBackupError(
+          isBusyError(error)
+            ? "snapshot_barrier_busy"
+            : "sqlite_snapshot_failed",
+          basename(dbPath),
+        );
+      }
+    }
+    return action();
+  } finally {
+    for (let i = locks.length - 1; i >= 0; i--) {
+      const db = locks[i]!;
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // Ignore rollback errors during cleanup; closing releases the SQLite lock.
+      }
+      db.close();
+    }
+  }
+}
+
 /** Creates an atomic, self-contained SQLite copy via `VACUUM INTO` (no WAL/SHM residue). */
 function snapshotSqlite(sourcePath: string, destinationPath: string): void {
   assertPrivateRegularFile(sourcePath, "source_file_unsafe");
@@ -308,6 +353,8 @@ export interface CreateHostBackupOptions {
   outDir: string;
   includeSecrets?: boolean;
   allowRunning?: boolean;
+  /** Maximum milliseconds to wait for each DB's cross-database snapshot barrier (default 5000). */
+  lockTimeoutMs?: number;
 }
 
 export interface CreateHostBackupResult {
@@ -328,12 +375,7 @@ export function createHostBackup(
   const stateDir = config.directory;
   if (!options.allowRunning) assertHostStopped(stateDir);
 
-  const outDir = canonicalNewDirectory(options.outDir, "invalid_backup_out");
-  const outState = join(outDir, "state");
-  mkdirSync(outState, { mode: 0o700 });
-  chmodSync(outState, 0o700);
-
-  const databases: string[] = [];
+  const dbTargets: Array<{ name: string; src: string; rel: string }> = [];
   for (const name of ALL_DATABASES) {
     const src = join(stateDir, name);
     if (!existsSync(src)) {
@@ -341,13 +383,34 @@ export function createHostBackup(
         throw new HostBackupError("required_database_missing", name);
       continue;
     }
-    const rel = `state/${name}`;
-    snapshotSqlite(src, join(outDir, rel));
-    databases.push(rel);
+    dbTargets.push({ name, src, rel: `state/${name}` });
   }
 
+  const lockTimeoutMs = options.lockTimeoutMs ?? 5000;
+  let outDir!: string;
+  const databases: string[] = [];
   const volumeRel = "state/volume.local.json";
-  copyPrivateFile(config.delivery.volume.identity_file, join(outDir, volumeRel));
+
+  withCrossDatabaseSnapshotBarrier(
+    dbTargets.map((entry) => entry.src),
+    lockTimeoutMs,
+    () => {
+      outDir = canonicalNewDirectory(options.outDir, "invalid_backup_out");
+      const outState = join(outDir, "state");
+      mkdirSync(outState, { mode: 0o700 });
+      chmodSync(outState, 0o700);
+
+      for (const entry of dbTargets) {
+        snapshotSqlite(entry.src, join(outDir, entry.rel));
+        databases.push(entry.rel);
+      }
+
+      copyPrivateFile(
+        config.delivery.volume.identity_file,
+        join(outDir, volumeRel),
+      );
+    },
+  );
 
   const includeSecrets = options.includeSecrets === true;
   let configFiles: BackupManifest["config_files"];

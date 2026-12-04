@@ -953,7 +953,7 @@
     },
     {
       "path": "docs/operations/cloud-migration.md",
-      "sha256": "b2bfea5ebd15073c7ba93a54a70a12a4a2c2acd44ab816ac6c91e8ad6857d50d",
+      "sha256": "c2bb1e70f849b78cff6b4ab1a7612321fc394081c34256b7d907c67afa30964e",
       "role": "normative",
       "review": "reviewed",
       "summary": "Opt-in operator runbook (ADR-040) for operating HAB Host on a single persistent-disk Linux VM behind Caddy and systemd, migrating existing Mac mini SQLite state and private secrets via `npm run hab:backup` (`create`, `verify`, `prepare-target`), updating `delivery.volume.expected_device` and `resource_url` (including re-binding OAuth principals when audience changes), switching local Mac `hab:notify` to ADR-039 outbound Long-poll, administering via SSH/Tailscale, and running daily online backups with 14-day retention."

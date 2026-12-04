@@ -124,7 +124,8 @@ VM 側で `hab` ユーザーとして `prepare-target` を実行する。`prepar
 8. 生成した `/etc/hab/service.local.json` を本番と同じ `readHostConfig` で起動前検証
 
 ```sh
-sudo chown -R hab:hab /tmp/hab-import/hab-migration-<TIMESTAMP>
+sudo chown -R hab:hab /tmp/hab-import
+sudo chmod 0700 /tmp/hab-import
 sudo -u hab /usr/local/bin/node /opt/hab/release/scripts/hab-backup.ts prepare-target \
   --dir /tmp/hab-import/hab-migration-<TIMESTAMP> \
   --state-dir /var/lib/hab/state \
