@@ -24,7 +24,7 @@ import {
   verifyHostBackup,
 } from "../src/host/backup.ts";
 import { hostAdminConnect } from "../src/host/admin.ts";
-import { readHostConfig } from "../src/host/config.ts";
+import { readHostConfig, readOperatorBearer } from "../src/host/config.ts";
 import { startHost } from "../src/host/start.ts";
 import { main as backupCliMain } from "../scripts/hab-backup.ts";
 import { fixture } from "./host-service-fixtures.js";
@@ -243,10 +243,24 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
 
   const loopbackSecret = `whsec_${randomBytes(32).toString("base64")}`;
   const httpsSecret = `whsec_${randomBytes(32).toString("base64")}`;
+  const regHttpsSecret = `whsec_${randomBytes(32).toString("base64")}`;
   const loopbackSecretPath = join(f.dir, "doorbell-local.secret");
   const httpsSecretPath = join(f.dir, "doorbell-cloud.secret");
+  const regHttpsSecretPath = join(f.dir, "doorbell-grok-registry.secret");
   writeFileSync(loopbackSecretPath, `${loopbackSecret}\n`, { mode: 0o600 });
   writeFileSync(httpsSecretPath, `${httpsSecret}\n`, { mode: 0o600 });
+  writeFileSync(regHttpsSecretPath, `${regHttpsSecret}\n`, { mode: 0o600 });
+
+  const pingBearer = "c".repeat(64);
+  const mailboxBearer = "d".repeat(64);
+  const pingBearerPath = f.write("operator-ping.local.json", {
+    version: 1,
+    bearer: pingBearer,
+  });
+  const mailboxBearerPath = f.write("operator-mailbox.local.json", {
+    version: 1,
+    bearer: mailboxBearer,
+  });
 
   const aliceToken = "a".repeat(64);
   const bobToken = "b".repeat(64);
@@ -292,7 +306,7 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
     connection_id: "conn-bob",
   });
 
-  // Enable OAuth ingress + events + two config doorbells (one loopback, one HTTPS).
+  // Enable OAuth ingress + events + two config doorbells + operator_mail bearers.
   f.config.ingress = {
     port: 0,
     resource_url: oauth.getConfig().resource,
@@ -313,6 +327,18 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
       ],
     },
   };
+  f.config.operator_mail = {
+    ping: {
+      address: "ping@operator.hab",
+      agent_id: "operator-ping-agent",
+      bearer_file: pingBearerPath,
+    },
+    mailbox: {
+      address: "inbox@operator.hab",
+      agent_id: "operator-mailbox-agent",
+      bearer_file: mailboxBearerPath,
+    },
+  };
   writeFileSync(f.configPath, JSON.stringify(f.config), { mode: 0o600 });
 
   // Start source host and send a message from alice to bob.
@@ -331,20 +357,25 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
     await srcHost.close();
   }
 
-  // Seed a registry loopback doorbell row in events.sqlite to verify review reporting.
+  // Seed both a loopback and an HTTPS registry doorbell in events.sqlite.
   const eventsDb = new DatabaseSync(join(f.config.directory, "events.sqlite"));
   try {
-    eventsDb
-      .prepare(
-        `INSERT INTO hab_event_doorbells (agent_id, url, secret_file, added_at)
-         VALUES (?, ?, ?, ?)`,
-      )
-      .run(
-        "agent-review-check",
-        "http://127.0.0.1:19999/wake",
-        loopbackSecretPath,
-        Date.now(),
-      );
+    const insert = eventsDb.prepare(
+      `INSERT INTO hab_event_doorbells (agent_id, url, secret_file, added_at)
+       VALUES (?, ?, ?, ?)`,
+    );
+    insert.run(
+      "agent-review-check",
+      "http://127.0.0.1:19999/wake",
+      loopbackSecretPath,
+      Date.now(),
+    );
+    insert.run(
+      "agent-grok-registry",
+      "https://api.x.ai/routines/grok-hook",
+      regHttpsSecretPath,
+      Date.now(),
+    );
   } finally {
     eventsDb.close();
   }
@@ -379,6 +410,9 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
   assert.equal(prepared.expected_device, lstatSync(stateDir).dev);
   assert.equal(prepared.resource_url, cloudResourceUrl);
   assert.deepEqual(prepared.dropped_loopback_doorbells, ["bob@hermes.hab"]);
+  assert.deepEqual(prepared.restored_registry_doorbells, [
+    "agent-grok-registry",
+  ]);
   assert.deepEqual(prepared.registry_doorbells_to_review, [
     {
       agent_id: "agent-review-check",
@@ -387,7 +421,36 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
     },
   ]);
 
+  // Verify the HTTPS registry doorbell secret was restored and its path rewritten in target events.sqlite.
+  const migratedEventsDb = new DatabaseSync(join(stateDir, "events.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    const grokRow = migratedEventsDb
+      .prepare(
+        "SELECT secret_file FROM hab_event_doorbells WHERE agent_id = ?",
+      )
+      .get("agent-grok-registry");
+    assert.ok(grokRow.secret_file.startsWith(join(configDir, "registry-doorbells")));
+    assert.equal(readFileSync(grokRow.secret_file, "utf8").trim(), regHttpsSecret);
+  } finally {
+    migratedEventsDb.close();
+  }
+
   const targetService = JSON.parse(readFileSync(prepared.config_path, "utf8"));
+  // Verify restored operator_mail bearers preserve the `.local.json` suffix and pass readOperatorBearer.
+  assert.ok(targetService.operator_mail.ping.bearer_file.endsWith(".local.json"));
+  assert.ok(
+    targetService.operator_mail.mailbox.bearer_file.endsWith(".local.json"),
+  );
+  assert.equal(
+    readOperatorBearer(targetService.operator_mail.ping.bearer_file),
+    pingBearer,
+  );
+  assert.equal(
+    readOperatorBearer(targetService.operator_mail.mailbox.bearer_file),
+    mailboxBearer,
+  );
   assert.equal(targetService.ingress.resource_url, cloudResourceUrl);
   assert.deepEqual(targetService.ingress.allowed_origins, [
     "https://cloud.example.com",

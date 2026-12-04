@@ -32,7 +32,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { readHostConfig } from "./config.ts";
+import { readHostConfig, readOperatorBearer } from "./config.ts";
 import {
   RUNTIME_CONFIG_MAX_BYTES,
   readRuntimeConfig,
@@ -134,6 +134,16 @@ const manifestSchema = z.strictObject({
           }),
         )
         .max(32)
+        .optional(),
+      registry_doorbells: z
+        .array(
+          z.strictObject({
+            agent_id: z.string().min(1).max(128),
+            url: z.string().min(1).max(2048),
+            file: relPath,
+          }),
+        )
+        .max(64)
         .optional(),
     })
     .optional(),
@@ -436,14 +446,14 @@ export function createHostBackup(
     if (config.operator_mail) {
       operatorMail = {};
       if (config.operator_mail.ping) {
-        operatorMail.ping = "config/operator-ping.bearer.json";
+        operatorMail.ping = "config/operator-ping-bearer.local.json";
         copyPrivateFile(
           config.operator_mail.ping.bearer_file,
           join(outDir, operatorMail.ping),
         );
       }
       if (config.operator_mail.mailbox) {
-        operatorMail.mailbox = "config/operator-mailbox.bearer.json";
+        operatorMail.mailbox = "config/operator-mailbox-bearer.local.json";
         copyPrivateFile(
           config.operator_mail.mailbox.bearer_file,
           join(outDir, operatorMail.mailbox),
@@ -463,6 +473,28 @@ export function createHostBackup(
       });
     }
 
+    let registryDoorbells:
+      | Array<{ agent_id: string; url: string; file: string }>
+      | undefined;
+    const snapEventsPath = join(outDir, "state/events.sqlite");
+    const registryRows = readRegistryDoorbellRows(snapEventsPath);
+    if (registryRows.length > 0) {
+      const copied: Array<{ agent_id: string; url: string; file: string }> = [];
+      let outRegDoorbells: string | undefined;
+      for (const row of registryRows) {
+        if (!existsSync(row.secret_file)) continue;
+        if (!outRegDoorbells) {
+          outRegDoorbells = join(outConfig, "registry-doorbells");
+          mkdirSync(outRegDoorbells, { mode: 0o700 });
+          chmodSync(outRegDoorbells, 0o700);
+        }
+        const file = `config/registry-doorbells/registry-doorbell-${String(copied.length + 1).padStart(2, "0")}.secret`;
+        copyPrivateFile(row.secret_file, join(outDir, file));
+        copied.push({ agent_id: row.agent_id, url: row.url, file });
+      }
+      if (copied.length > 0) registryDoorbells = copied;
+    }
+
     configFiles = {
       service: serviceRel,
       keys: keysRel,
@@ -470,6 +502,7 @@ export function createHostBackup(
       ...(oauthRel ? { oauth: oauthRel } : {}),
       ...(operatorMail ? { operator_mail: operatorMail } : {}),
       ...(doorbells ? { doorbells } : {}),
+      ...(registryDoorbells ? { registry_doorbells: registryDoorbells } : {}),
     };
   }
 
@@ -612,6 +645,7 @@ export interface PrepareMigrationTargetResult {
   databases: string[];
   resource_url: string | null;
   dropped_loopback_doorbells: string[];
+  restored_registry_doorbells: string[];
   registry_doorbells_to_review: Array<{
     agent_id: string;
     host: string;
@@ -619,9 +653,9 @@ export interface PrepareMigrationTargetResult {
   }>;
 }
 
-function inspectRegistryDoorbells(
+function readRegistryDoorbellRows(
   eventsDbPath: string,
-): Array<{ agent_id: string; host: string; loopback: boolean }> {
+): Array<{ agent_id: string; url: string; secret_file: string }> {
   if (!existsSync(eventsDbPath)) return [];
   let db: DatabaseSync | undefined;
   try {
@@ -632,10 +666,23 @@ function inspectRegistryDoorbells(
       )
       .get();
     if (!hasTable) return [];
-    const rows = db
-      .prepare("SELECT agent_id, url FROM hab_event_doorbells ORDER BY agent_id")
-      .all() as Array<{ agent_id: string; url: string }>;
-    return rows.map((row) => {
+    return db
+      .prepare(
+        "SELECT agent_id, url, secret_file FROM hab_event_doorbells ORDER BY agent_id",
+      )
+      .all() as Array<{ agent_id: string; url: string; secret_file: string }>;
+  } finally {
+    db?.close();
+  }
+}
+
+function inspectRegistryDoorbells(
+  eventsDbPath: string,
+  restoredIds: ReadonlySet<string>,
+): Array<{ agent_id: string; host: string; loopback: boolean }> {
+  return readRegistryDoorbellRows(eventsDbPath)
+    .filter((row) => !restoredIds.has(row.agent_id))
+    .map((row) => {
       let host = "invalid";
       try {
         host = new URL(row.url).host;
@@ -648,9 +695,6 @@ function inspectRegistryDoorbells(
         loopback: isLoopbackUrlString(row.url),
       };
     });
-  } finally {
-    db?.close();
-  }
 }
 
 /**
@@ -722,7 +766,7 @@ export function prepareMigrationTarget(
   delivery.volume.identity_file = targetVolumeFile;
   delivery.volume.expected_device = expectedDevice;
 
-  // Restore optional operator_mail bearers.
+  // Restore optional operator_mail bearers (must end with `.local.json` for readRuntimeConfig).
   if (
     manifest.config_files.operator_mail &&
     service.operator_mail &&
@@ -733,19 +777,21 @@ export function prepareMigrationTarget(
       mailbox?: { bearer_file: string };
     };
     if (manifest.config_files.operator_mail.ping && om.ping) {
-      const dst = join(configDir, "operator-ping.bearer.json");
+      const dst = join(configDir, "operator-ping-bearer.local.json");
       copyPrivateFile(
         join(canonicalBackup, manifest.config_files.operator_mail.ping),
         dst,
       );
+      readOperatorBearer(dst);
       om.ping.bearer_file = dst;
     }
     if (manifest.config_files.operator_mail.mailbox && om.mailbox) {
-      const dst = join(configDir, "operator-mailbox.bearer.json");
+      const dst = join(configDir, "operator-mailbox-bearer.local.json");
       copyPrivateFile(
         join(canonicalBackup, manifest.config_files.operator_mail.mailbox),
         dst,
       );
+      readOperatorBearer(dst);
       om.mailbox.bearer_file = dst;
     }
   }
@@ -828,8 +874,58 @@ export function prepareMigrationTarget(
   // Validate the rewritten config through the exact same parser the host uses at startup.
   readHostConfig(targetConfigPath);
 
+  // Restore bundled `events.sqlite` registry doorbell secrets (skipping loopback by default)
+  // and update their `secret_file` paths in the target `events.sqlite`.
+  const dropLoopback = options.dropLoopbackDoorbells !== false;
+  const restoredRegistryDoorbells: string[] = [];
+  const targetEventsPath = join(stateDir, "events.sqlite");
+  if (
+    manifest.config_files.registry_doorbells?.length &&
+    existsSync(targetEventsPath)
+  ) {
+    let regDoorbellsDir: string | undefined;
+    const updates: Array<{ agent_id: string; secret_file: string }> = [];
+    for (const entry of manifest.config_files.registry_doorbells) {
+      if (dropLoopback && isLoopbackUrlString(entry.url)) continue;
+      if (!regDoorbellsDir) {
+        regDoorbellsDir = join(configDir, "registry-doorbells");
+        mkdirSync(regDoorbellsDir, { mode: 0o700 });
+        chmodSync(regDoorbellsDir, 0o700);
+      }
+      const dst = join(regDoorbellsDir, basename(entry.file));
+      copyPrivateFile(join(canonicalBackup, entry.file), dst);
+      updates.push({ agent_id: entry.agent_id, secret_file: dst });
+    }
+    if (updates.length > 0) {
+      let db: DatabaseSync | undefined;
+      try {
+        db = new DatabaseSync(targetEventsPath, { timeout: 5000 });
+        db.exec("BEGIN IMMEDIATE");
+        const stmt = db.prepare(
+          "UPDATE hab_event_doorbells SET secret_file = ? WHERE agent_id = ?",
+        );
+        for (const item of updates) {
+          const info = stmt.run(item.secret_file, item.agent_id);
+          if (Number(info.changes) > 0)
+            restoredRegistryDoorbells.push(item.agent_id);
+        }
+        db.exec("COMMIT");
+      } catch (error) {
+        try {
+          db?.exec("ROLLBACK");
+        } catch {
+          // Ignore rollback failure.
+        }
+        throw error;
+      } finally {
+        db?.close();
+      }
+    }
+  }
+
   const registryDoorbellsToReview = inspectRegistryDoorbells(
-    join(stateDir, "events.sqlite"),
+    targetEventsPath,
+    new Set(restoredRegistryDoorbells),
   );
 
   return {
@@ -840,6 +936,7 @@ export function prepareMigrationTarget(
     databases: restoredDatabases,
     resource_url: resourceUrl,
     dropped_loopback_doorbells: droppedLoopbackDoorbells,
+    restored_registry_doorbells: restoredRegistryDoorbells,
     registry_doorbells_to_review: registryDoorbellsToReview,
   };
 }

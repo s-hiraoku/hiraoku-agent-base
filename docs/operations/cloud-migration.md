@@ -19,7 +19,7 @@ flowchart LR
   TIMER["hab-backup.timer<br/>毎日 04:15 UTC"] -->|"VACUUM INTO + SHA-256"| BACKUP["/var/backups/hab<br/>(14 世代保持)"]
 ```
 
-- **HAB Host 本体**：`127.0.0.1:8787`（ローカル管理・ループバック用）と `127.0.0.1:8793`（OAuth 入口用）のみを listen し、直接インターネットへは公開しない。
+- **HAB Host 本体**：`127.0.0.1:8792`（ローカル管理・ループバック用、既存 `config/host-service.example.json` および `config/host-cloud.example.json` の既定値）と `127.0.0.1:8793`（OAuth 入口用）のみを listen し、直接インターネットへは公開しない（`prepare-target` は `--port` 未指定時、移行元 `service.local.json` の `port` をそのまま引き継ぐ）。
 - **Caddy**：カスタムドメインの HTTPS（Let's Encrypt 自動更新）を終端し、`/hab/mcp`・`/hab/mcp/delivery`・`/.well-known/oauth-protected-resource/hab/mcp` の 3 経路だけを `127.0.0.1:8793` へ転送する。他のパスはすべて `404` で拒否する。
 - **永続状態・秘密**：`/var/lib/hab/state`（SQLite DB 群＋`volume.local.json`）・`/etc/hab`（`service.local.json`・鍵・OAuth 台帳・呼び鈴秘密）・`/var/lib/hab/logs`（監査ログ）を `hab:hab` 所有・`0700`（ファイル `0600`）で分離する。
 - **管理操作**：SSH または Tailscale 経由で VM にログインし、`hab:admin` CLI を実行する。Web ダッシュボードが必要な時だけ `ssh -L` で一時的にポートフォワードし、`hab:dashboard` を起動する。
@@ -44,7 +44,7 @@ flowchart LR
 - ファイアウォール（インバウンド）：
   - `TCP 80` / `TCP 443`（Caddy の Let's Encrypt 検証と HTTPS 公開入口）
   - `TCP 22`（または Tailscale のみで SSH 制限）
-  - `8787` / `8793` / `8799` 等の内部ポートは**公開しない**
+  - `8792` / `8793` / `8799`（および移行元で別ポートを使っている場合はそのポート）等の内部ポートは**公開しない**
 
 ### 2.2 専用ユーザー・Node.js・リリース配置
 
@@ -81,8 +81,8 @@ npm ci --omit=dev
 # 1. Mac mini の LaunchAgent を停止・アンロード（自動再起動を止める）
 launchctl bootout "gui/$(id -u)/local.hab.host"
 
-# 2. ポートが閉じたことを確認（出力が空であること）
-lsof -nP -iTCP:8787 -iTCP:8793 -sTCP:LISTEN
+# 2. ポートが閉じたことを確認（出力が空であること。移行元の port / ingress.port に合わせる）
+lsof -nP -iTCP:8792 -iTCP:8793 -sTCP:LISTEN
 
 # 3. 整合バックアップ（SQLite VACUUM INTO + volume + 鍵・OAuth・呼び鈴秘密）を作成
 cd /path/to/hiraoku-agent-base
@@ -117,10 +117,10 @@ VM 側で `hab` ユーザーとして `prepare-target` を実行する。`prepar
 1. バックアップの整合性検証（`verifyHostBackup`）と秘密同梱の確認
 2. SQLite DB 群（`registry.sqlite` / `delivery.sqlite` / 存在する任意 DB）と `volume.local.json` を `/var/lib/hab/state` へ `0600` で配置
 3. 新ディスクの `lstatSync(stateDir).dev` を取得し、`service.local.json` の `delivery.volume.expected_device` を自動更新
-4. 鍵・credential・OAuth 台帳・呼び鈴秘密を `/etc/hab` へ `0600` で配置し、すべてのパスを書き換え
+4. 鍵・credential・OAuth 台帳・`operator_mail` Bearer（`.local.json` 形式で復元＋検証）・静的呼び鈴秘密・`events.sqlite` 台帳呼び鈴（`hab_event_doorbells`）の非ループバック秘密を `/etc/hab` 配下へ `0600` で配置し、すべてのパスを書き換え
 5. `--resource-url` 指定時、`ingress.resource_url`・`ingress.allowed_origins`・`oauth.local.json` の `resource` を新ドメインへ同期更新
 6. Mac ローカル専用の `http://127.0.0.1` / `http://[::1]` 設定呼び鈴を自動除外（`dropped_loopback_doorbells` に記録。残す必要がある場合のみ `--keep-loopback-doorbells`）
-7. `events.sqlite` 内の台帳呼び鈴（`hab_event_doorbells`）を点検し、確認が必要な項目を `registry_doorbells_to_review` に一覧出力
+7. `events.sqlite` 内の台帳呼び鈴（`hab_event_doorbells`）のうち、HTTPS（非ループバック）で秘密ファイルが同梱されたものは `/etc/hab/registry-doorbells/` へ復元して DB の `secret_file` パスを自動更新し（`restored_registry_doorbells` に記録）、未移行・ループバックの項目だけを `registry_doorbells_to_review` に一覧出力
 8. 生成した `/etc/hab/service.local.json` を本番と同じ `readHostConfig` で起動前検証
 
 ```sh
@@ -137,9 +137,10 @@ sudo -u hab /usr/local/bin/node /opt/hab/release/scripts/hab-backup.ts prepare-t
 出力 JSON を確認し、次の 2 点を確認する：
 
 - `http.max_active_requests`：複数クライアントの外向き Long-poll（`hab_peek(wait_secs)` / `hab_inbox(wait_secs)`）を同時に捌くため、`/etc/hab/service.local.json` の `http.max_active_requests` が不足している場合（旧既定 `4` 等）は [config/host-cloud.example.json](../../config/host-cloud.example.json) を参考に `16` 以上へ引き上げる。
+- `restored_registry_doorbells`：`events.sqlite` 台帳の非ループバック（HTTPS）呼び鈴（例：Grok Bot 向け）は、バックアップ束に同梱された秘密ファイルが `/etc/hab/registry-doorbells/` へ自動復元され、DB 内の `secret_file` パスも書き換え済み。
 - `registry_doorbells_to_review`：
   - `loopback: true` の台帳呼び鈴が残っている場合は、起動後に `hab:admin doorbell remove` で削除する。
-  - `loopback: false`（HTTPS）の台帳呼び鈴（例：Grok Bot 向け `hab:admin doorbell add` で登録したもの）は `events.sqlite` 内に旧 Mac 上の `secret_file` パスを保持しているため、該当秘密ファイルを `/etc/hab/doorbells/` へ `0600` で配置したうえで `hab:admin doorbell add` で新しい `secret_file` パスへ更新する（`service.local.json` の静的 `ingress.events.doorbells` は `prepare-target` が自動で `/etc/hab/doorbells/` へコピー・書き換え済み）。
+  - 移行元で秘密ファイルが存在しなかった HTTPS 台帳呼び鈴が報告された場合は、秘密ファイルを `/etc/hab/registry-doorbells/` 等へ `0600` で配置し、`hab:admin doorbell add` で再登録する。
 
 確認が終わったら、VM 上の一時ディレクトリ `/tmp/hab-import` を削除する。
 

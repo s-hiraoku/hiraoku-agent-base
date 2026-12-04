@@ -8,8 +8,8 @@
 Description=Run HAB Host backup daily
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=15m
+OnCalendar=*-*-* 04:15:00 UTC
+RandomizedDelaySec=5m
 Persistent=true
 
 [Install]
