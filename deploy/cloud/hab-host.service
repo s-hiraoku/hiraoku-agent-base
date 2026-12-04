@@ -1,0 +1,51 @@
+# HAB Host systemd unit template for a single Linux cloud VM (ADR-040).
+#
+# Install explicitly after verifying your release and private config:
+#   sudo cp deploy/cloud/hab-host.service /etc/systemd/system/hab-host.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now hab-host.service
+#
+# Prerequisites:
+# - Dedicated unprivileged user `hab` (`sudo useradd -r -s /usr/sbin/nologin hab`)
+# - Pinned Node release from `.node-version` at `/usr/local/bin/node`
+# - Read-only release checkout at `/opt/hab/release` (owned by root or deploy user, readable by `hab`)
+# - Private 0700 directories owned by `hab:hab`: `/etc/hab`, `/var/lib/hab/state`, `/var/lib/hab/logs`
+# - Private 0600 config/secret files inside `/etc/hab`
+
+[Unit]
+Description=HAB (Hiraoku Agent Base) Host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hab
+Group=hab
+WorkingDirectory=/opt/hab/release
+ExecStart=/usr/local/bin/node /opt/hab/release/scripts/hab-host.ts --config /etc/hab/service.local.json
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+UMask=0077
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadOnlyPaths=/opt/hab/release /etc/hab
+ReadWritePaths=/var/lib/hab/state /var/lib/hab/logs
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryDenyWriteExecute=no
+
+# Journal captures only sanitized ready/stopped/refusal JSON lines (no tokens or message bodies).
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

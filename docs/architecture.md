@@ -44,4 +44,4 @@ host は `npm run hab:host` で起動し、アドレスの登録と接続は `np
 
 ## 運用
 
-起動・設定・管理 CLI は [ローカルサービス](host-service.md)、常駐は [LaunchAgent](operations/host-launchagent.md) にまとめています。動作は [ローカル MVP](local-mvp.md) の 1 コマンドで、一時 DB と loopback 通信だけを使って確かめられます。
+起動・設定・管理 CLI は [ローカルサービス](host-service.md)、Mac 常駐は [LaunchAgent](operations/host-launchagent.md)、Linux クラウド VM への移行・常駐・定期バックアップ（`npm run hab:backup`、ADR-040）は [クラウド移行・運用手順](operations/cloud-migration.md) にまとめています。動作は [ローカル MVP](local-mvp.md) の 1 コマンドで、一時 DB と loopback 通信だけを使って確かめられます。

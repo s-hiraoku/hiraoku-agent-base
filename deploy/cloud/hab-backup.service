@@ -1,0 +1,25 @@
+# Daily online SQLite + config backup service for HAB Host (ADR-040).
+# Triggered by `hab-backup.timer`. Uses `VACUUM INTO` so backups are consistent while `hab-host` runs.
+#
+# Backup destination `/var/backups/hab` must exist, be 0700, and be owned by `hab:hab`.
+# For off-host disaster recovery, sync `/var/backups/hab` to encrypted object storage separately.
+
+[Unit]
+Description=HAB Host daily backup
+After=hab-host.service
+
+[Service]
+Type=oneshot
+User=hab
+Group=hab
+WorkingDirectory=/opt/hab/release
+UMask=0077
+ExecStart=/bin/sh -eu -c 'STAMP=$(date -u +%%Y%%m%%dT%%H%%M%%SZ); OUT="/var/backups/hab/hab-$STAMP"; /usr/local/bin/node /opt/hab/release/scripts/hab-backup.ts create --config /etc/hab/service.local.json --out "$OUT" --include-secrets --allow-running; find /var/backups/hab -mindepth 1 -maxdepth 1 -type d -name "hab-*" -mtime +14 -exec rm -rf {} +'
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/opt/hab/release /etc/hab /var/lib/hab/state
+ReadWritePaths=/var/backups/hab
+StandardOutput=journal
+StandardError=journal

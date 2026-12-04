@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "directory": "/var/lib/hab/state",
+  "port": 8792,
+  "ingress": {
+    "port": 8793,
+    "resource_url": "https://hab.example.com/hab/mcp",
+    "oauth_file": "/etc/hab/oauth.local.json",
+    "allowed_origins": ["https://hab.example.com"],
+    "events": {
+      "rering": true,
+      "quiet": true
+    }
+  },
+  "keys_file": "/etc/hab/keys.local.json",
+  "credentials_file": "/etc/hab/individuals.local.json",
+  "audit_directory": "/var/lib/hab/logs",
+  "audit_max_bytes": 262144,
+  "limits": {
+    "envelope_bytes": 32768,
+    "text_bytes": 16000,
+    "data_bytes": 16000,
+    "parts": 8,
+    "json_depth": 20,
+    "json_nodes": 1000
+  },
+  "registry": {
+    "max_products": 10,
+    "max_agents": 20,
+    "max_bindings": 40,
+    "max_requests": 200,
+    "max_blocks": 20,
+    "max_audit_records": 200,
+    "max_context_ms": 30000,
+    "busy_timeout_ms": 100,
+    "allowed_kinds": ["question", "answer", "notice"]
+  },
+  "delivery": {
+    "volume": {
+      "identity_file": "/var/lib/hab/state/volume.local.json",
+      "expected_id": "replace-with-volume-id",
+      "expected_device": 0
+    },
+    "queue": {
+      "max_pending": 20,
+      "max_records": 10000,
+      "max_pending_per_recipient": 10,
+      "max_body_bytes": 10000000,
+      "max_clock_skew_ms": 1000,
+      "lease_ms": 30000,
+      "max_attempts": 3,
+      "retry_base_ms": 1000,
+      "retry_cap_ms": 60000,
+      "poll_scan_limit": 20,
+      "fair_poll": true,
+      "agent_capacity": {
+        "max_pending_per_sender": 10,
+        "max_body_bytes_per_sender": 50000,
+        "max_body_bytes_per_recipient": 50000,
+        "reservations": []
+      }
+    },
+    "maintenance": {
+      "interval_ms": 60000,
+      "max_records_per_cycle": 100
+    }
+  },
+  "http": {
+    "max_request_bytes": 65536,
+    "max_response_bytes": 131072,
+    "timeout_ms": 2000,
+    "max_active_requests": 16,
+    "requests_per_window": 240,
+    "window_ms": 60000,
+    "max_wait_ms": 25000
+  }
+}

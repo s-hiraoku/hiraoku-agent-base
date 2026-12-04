@@ -1,0 +1,35 @@
+# HAB Host reverse proxy template for Caddy (ADR-040).
+#
+# Replace `hab.example.com` with your owned domain pointing to the Linux cloud VM.
+# Caddy provisions and renews TLS certificates automatically via Let's Encrypt (ports 80/443).
+#
+# Invariants enforced here:
+# 1. Forward ONLY the exact three HAB ingress paths; refuse everything else with 404.
+# 2. Preserve the external `Host` header (`hab.example.com`) and exact path — HAB rejects any
+#    mismatched Host with 403 and never trusts X-Forwarded-* identity headers.
+# 3. `response_header_timeout 90s` exceeds HAB's long-poll hold (`2 * timeout_ms + max_wait_ms`,
+#    default 29s) so outbound `hab_peek(wait_secs)` (ADR-039) and `hab_inbox(wait_secs)` (ADR-028)
+#    connections are never dropped prematurely.
+# 4. Never compress responses or rewrite request bodies/headers.
+
+hab.example.com {
+	@hab_ingress {
+		path /hab/mcp /hab/mcp/delivery /.well-known/oauth-protected-resource/hab/mcp
+	}
+
+	handle @hab_ingress {
+		reverse_proxy 127.0.0.1:8793 {
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 90s
+				read_timeout 95s
+				write_timeout 15s
+			}
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}
