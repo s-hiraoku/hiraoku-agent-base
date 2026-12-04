@@ -1,6 +1,6 @@
 # 設計レビューと簡素化計画（受信処理・コネクタ中心）
 
-作成日：2026-11-28 JST · 対象コミット：`93aacff` · 状態：**レビュー記録・計画案（未着工）**
+作成日：2026-11-28 JST · 対象コミット：`93aacff` · 状態：**Phase 1〜5 実装完了（ADR-036〜040）**
 
 関連：[HAB の構成](../architecture.md) · [設計判断（ADR）](../hab-decisions.md) · [エージェント設定手順](../connections/agent-setup.md) · [受信通知アダプタ](../receiver/arrival-notifier.md) · [MCP イベント](../connections/mcp-events.md) · [接続と導入を簡単にする](agent-connection-and-receive.md)
 

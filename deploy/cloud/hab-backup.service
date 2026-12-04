@@ -1,0 +1,29 @@
+# Daily online SQLite + config backup service for HAB Host (ADR-040).
+# Triggered by `hab-backup.timer`. Acquires a read-only cross-database `BEGIN IMMEDIATE`
+# snapshot barrier across host SQLite DBs (rolling back without writes) while `VACUUM INTO`
+# produces consistent point-in-time snapshots while `hab-host` runs.
+#
+# `/var/lib/hab/state` is listed in `ReadWritePaths` because SQLite requires write access to
+# acquire the cross-DB writer barrier and attach WAL `-shm` files cleanly; no source data is mutated.
+# Backup destination `/var/backups/hab` must exist, be 0700, and be owned by `hab:hab`.
+# For off-host disaster recovery, sync `/var/backups/hab` to encrypted object storage separately.
+
+[Unit]
+Description=HAB Host daily backup
+After=hab-host.service
+
+[Service]
+Type=oneshot
+User=hab
+Group=hab
+WorkingDirectory=/opt/hab/release
+UMask=0077
+ExecStart=/bin/sh -eu -c 'STAMP=$(date -u +%%Y%%m%%dT%%H%%M%%SZ); OUT="/var/backups/hab/hab-$STAMP"; /usr/local/bin/node /opt/hab/release/scripts/hab-backup.ts create --config /etc/hab/service.local.json --out "$OUT" --include-secrets --allow-running; find /var/backups/hab -mindepth 1 -maxdepth 1 -type d -name "hab-*" -mtime +14 -exec rm -rf {} +'
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/opt/hab/release /etc/hab
+ReadWritePaths=/var/backups/hab /var/lib/hab/state
+StandardOutput=journal
+StandardError=journal

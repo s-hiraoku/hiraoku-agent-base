@@ -302,6 +302,16 @@
 - **CLI の分割。** `scripts/hab-notify.ts` からローカル IPC・アダプタ API（`events`・`action`・`statusline`・`binding`・`states`・`adapter-action`）を `scripts/lib/notify-ipc.ts` へ抽出した。
 - **変わらないこと。** 未読のまま表示し承認後のみ引渡す原則（ADR-021）、自動受付の監査・上限（ADR-023）、カード表現（ADR-026）、`hab_inbox(wait_secs)`（ADR-028）、ローカル `wake` 併用時の `410 session_gone` 判定（ADR-032）は変更しない。
 
+## ADR-040 / 採用：単一 Linux VM + Caddy + systemd + `hab:backup` で HAB Host をクラウド運用する
+
+2026-12-02 JST、owner判断。ADR-018 の単一ホスト＋SQLite 構成を維持したまま、HAB Host を Mac mini から常時稼働のクラウド環境へ移行し、既存データ（アドレス・認証グループ・未読メッセージ・OAuth 台帳・呼び鈴設定）を安全に引き継げる運用基盤を整備する。手順は [クラウド移行・運用手順](operations/cloud-migration.md) とする。
+
+- **実行環境は永続ディスク付き単一 Linux VM + systemd。** ステートレス環境（Cloud Run / Workers 等）向けに SQLite と `0600` ファイル境界を書き直すのではなく、既存の `src/host`・`src/delivery` をそのまま活かせる 1 台の Linux VM（VPS / GCE / Lightsail 等）を採用する。`deploy/cloud/hab-host.service` は `User=hab`・`UMask=0077`・`ProtectSystem=strict`・`ReadOnlyPaths=/opt/hab/release /etc/hab`・`ReadWritePaths=/var/lib/hab/state /var/lib/hab/logs` で最小権限化する。
+- **公開 HTTPS 入口はカスタムドメイン + Caddy。** `deploy/cloud/Caddyfile.example` で自動 Let's Encrypt TLS を終端し、`/hab/mcp`・`/hab/mcp/delivery`・`/.well-known/oauth-protected-resource/hab/mcp` の 3 経路のみを `127.0.0.1:8793` へ転送してその他は `404` とする。`flush_interval -1` と `response_header_timeout 90s`、`config/host-cloud.example.json` の `http.max_active_requests: 16` により、ADR-039 の外向き Long-poll（`hab_peek(wait_secs)`）および `hab_inbox(wait_secs)` の同時待機を支える。
+- **整合バックアップと移行ツール（`npm run hab:backup`）。** `src/host/backup.ts` と `scripts/hab-backup.ts` を追加し、`create`（SQLite `VACUUM INTO` による整合スナップショット＋`volume.local.json`＋任意の鍵/OAuth/呼び鈴秘密＋SHA-256 `manifest.json`、既定で稼働中 Host を `owner.sqlite` ロックで拒否、`--allow-running` でオンラインバックアップ対応）・`verify`（`0700`/`0600` 権限・ファイル集合・SHA-256・全 SQLite DB の `PRAGMA integrity_check`）・`prepare-target`（新ディレクトリへの復元、`delivery.volume.expected_device` の新ディスク `dev` への自動更新、`ingress.resource_url`・`allowed_origins`・`oauth.local.json` の同期書き換え、Mac ローカル向け `127.0.0.1`/`[::1]` 設定呼び鈴の既定除外、`events.sqlite` 台帳呼び鈴の点検報告、`readHostConfig` による起動前検証）を提供する。定期運用として `deploy/cloud/hab-backup.service`・`hab-backup.timer`（日次オンラインバックアップ・14 世代保持）を同梱する。
+- **管理操作は SSH / Tailscale 経由の `hab:admin` CLI。** 管理口をインターネットへ公開せず、VM 上で `hab:admin` を実行する。Web ダッシュボード（`hab:dashboard`）が必要な場合のみ SSH ポートフォワードでオンデマンド接続する。
+- **変わらないこと。** 単一 SQLite 配送ストア（ADR-018）、OAuth 入口の fail-closed 認証と `Host` 厳格一致（ADR-022）、承認待ち関所（ADR-031）、外向き Long-poll 通知（ADR-039）の契約は変更しない。本判断は特定クラウド事業者の契約・本番ドメイン取得・Auth0 本番設定変更の承認を兼ねない。
+
 ## 次に決める内容
 
 1. Hub外部resource URLとdiscovery route。既存MCPのclient/認証を確認し、既存routeへの干渉がない案を承認する。
