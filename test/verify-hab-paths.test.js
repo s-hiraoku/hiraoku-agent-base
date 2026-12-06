@@ -23,6 +23,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SKILL_DIR = ".claude/skills/verify-hab";
+const SKILL_LOCAL_ROOTS = new Set(["scripts"]);
 const ROOTS = [
   "src",
   "scripts",
@@ -37,7 +38,7 @@ const ROOTS = [
 
 // Retirement notes verified on HEAD. Each path is named in that file to record
 // that it was removed (ADR-036, ADR-037, ADR-039), not as a recipe to open.
-export const RETIRED_VERIFY_HAB_PATHS = new Map([
+const RETIRED_VERIFY_HAB_PATHS = new Map([
   [
     `${SKILL_DIR}/SKILL.md`,
     new Set([
@@ -97,7 +98,7 @@ function repoRelative(root, file) {
   return relative(root, file).split(sep).join("/");
 }
 
-export function verifyHabPathReferences(
+function verifyHabPathReferences(
   root,
   allowlist = RETIRED_VERIFY_HAB_PATHS,
 ) {
@@ -142,7 +143,12 @@ export function verifyHabPathReferences(
       for (const path of refs) {
         note(relFile, path);
         if (existsSync(join(root, path))) continue;
-        if (existsSync(join(skillRoot, path))) continue;
+        if (
+          SKILL_LOCAL_ROOTS.has(path.split("/")[0]) &&
+          existsSync(join(skillRoot, path))
+        ) {
+          continue;
+        }
         if (allowlist.get(relFile)?.has(path) && RETIRED_LINE.test(line)) continue;
         addMissing({ file: relFile, line: index + 1, path });
       }
@@ -168,7 +174,7 @@ export function verifyHabPathReferences(
   return { missing, unused };
 }
 
-export function describeVerifyHabPathProblems(problems) {
+function describeVerifyHabPathProblems(problems) {
   return [
     ...problems.missing.map(
       (hit) => `${hit.file}:${hit.line} references missing path ${hit.path}`,
@@ -194,9 +200,11 @@ test("a missing verify-hab path names the path and the file that mentions it", (
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const skill = join(root, SKILL_DIR);
   mkdirSync(join(skill, "scripts"), { recursive: true });
+  mkdirSync(join(skill, "src"), { recursive: true });
   mkdirSync(join(root, "src"), { recursive: true });
   writeFileSync(join(root, "src/kept.ts"), "");
   writeFileSync(join(skill, "scripts/stack.mjs"), "");
+  writeFileSync(join(skill, "src/shadow.ts"), "");
   writeFileSync(
     join(skill, "SKILL.md"),
     [
@@ -204,7 +212,7 @@ test("a missing verify-hab path names the path and the file that mentions it", (
       "never reads `config/*.local.json`.",
       "retired `src/server.ts` is gone.",
       "open `src/server.ts` for the recipe.",
-      'open `src/missing.ts` and src("gone.ts").',
+      'open `src/missing.ts`, `src/shadow.ts`, and src("gone.ts").',
     ].join("\n"),
   );
   const allowlist = new Map([
@@ -216,6 +224,7 @@ test("a missing verify-hab path names the path and the file that mentions it", (
       { file: `${SKILL_DIR}/SKILL.md`, line: 4, path: "src/server.ts" },
       { file: `${SKILL_DIR}/SKILL.md`, line: 5, path: "src/gone.ts" },
       { file: `${SKILL_DIR}/SKILL.md`, line: 5, path: "src/missing.ts" },
+      { file: `${SKILL_DIR}/SKILL.md`, line: 5, path: "src/shadow.ts" },
     ],
     unused: [],
   });
