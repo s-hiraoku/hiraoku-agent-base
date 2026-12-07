@@ -987,6 +987,14 @@
       "summary": "Adopted explicit OAuth v2 separates finite human participation from short-lived access tokens; v1 remains maximum-15-minute trial without auto migration. Host/issuer own refresh and secret storage, Relay only validates pinned keys/current config and immutable connection binding. Participation expiry/revocation bounds contexts, refresh never extends approval. Persistent setup survives acceptance, explicit targeted revocation preserves DB/keys/history, schema migration and rollback preserve accepted/revoked state. Proposed365/30-day production values and real host refresh remain unapproved/unverified."
     },
     {
+      "path": "docs/operations/samwise.md",
+      "sha256": "561ba0a7e4dde09e4eb030f7c0e8e1aabcdff030fae1cfe294eec404b4a58b8a",
+      "role": "context",
+      "review": "reviewed",
+      "summary": "Opt-in operator runbook for gardening HAB with the hirastack plugin's samwise skills (samwise-getting-started, samwise-gardening) and pstack, enabled through .claude/settings.json; states it is unrelated to the Nursery .garden/ flow, keeps .garden/**, .github/workflows/** and docs/specs/** off-limits, and gives a read-only weekly-offer LaunchAgent template that the repository never installs or loads.",
+      "read_scope": "full"
+    },
+    {
       "path": "docs/plans/agent-connection-and-receive.md",
       "sha256": "e8886f05d92fbc934dd48282ab3c5c13c82ed3f69a037bad8d1d742b61980113",
       "role": "context",
@@ -1040,10 +1048,10 @@
     },
     {
       "path": "docs/README.md",
-      "sha256": "785b94dd6c5336b287dce9aa592f6ebb36ac7b9cdb8e4e038cf16654446eceb2",
+      "sha256": "62cee769017f514b55ea11a2163b5becf6a836942d791ebb624116cbf647a97e",
       "role": "context",
       "review": "reviewed",
-      "summary": "Documentation index by purpose, including the agent connection and receive implementation plan and the Auth0 DCR plan.",
+      "summary": "Documentation index by purpose, including the agent connection and receive implementation plan, the Auth0 DCR plan, and the samwise gardening runbook.",
       "read_scope": "full"
     },
     {
