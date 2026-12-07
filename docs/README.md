@@ -33,7 +33,7 @@
 | フォルダ | 内容 |
 | --- | --- |
 | [connections](connections/) | 製品ごとの接続手順（Claude Code、Grok Bot）とアドレス照会。全エージェントの設定手順は[エージェントを HAB につなぐ](connections/agent-setup.md) |
-| [operations](operations/) | host の常駐、OAuth 入口、Auth0 の手順と復旧 |
+| [operations](operations/) | host の常駐、OAuth 入口、Auth0 の手順と復旧、[samwise による剪定](operations/samwise.md) |
 | [receiver](receiver/) | 受信 supervisor と受信側の任意部品 |
 | [delivery](delivery/) | 容量、公平な poll、writer 受付 |
 | [a2a](a2a/) | A2A 入口 |

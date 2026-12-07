@@ -1,0 +1,20 @@
+{
+  "enabledPlugins": {
+    "hirastack@hirastack": true,
+    "pstack@cursor-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "hirastack": {
+      "source": {
+        "source": "github",
+        "repo": "s-hiraoku/hirastack"
+      }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins"
+      }
+    }
+  }
+}
