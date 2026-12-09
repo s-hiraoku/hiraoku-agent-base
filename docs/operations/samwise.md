@@ -96,7 +96,7 @@ because launchd opens it in append mode.
     <string>/bin/sh</string>
     <string>-c</string>
     <string>since=$(date -v-7d +%Y-%m-%d) &amp;&amp; exec /ABSOLUTE/BIN/claude -p "$0 基準日: ${since}" --setting-sources project --permission-mode dontAsk --tools 'Bash,Read,Grep,Glob' --disallowedTools 'mcp__*' --allowedTools 'Bash(gh pr list *),Bash(gh pr view *),Bash(gh pr diff *),Read,Grep,Glob' &gt; /ABSOLUTE/HOME/garden-reports/offer-hiraoku-agent-base.md</string>
-    <string>あなたは samwise です。読み取り専用です。s-hiraoku/hiraoku-agent-base で基準日以降に更新された PR を gh pr list --search "updated:&gt;=基準日" で読み、無ければ「新しい PR はありません」とだけ書いてください。あれば PR ごとにタイトル・リンクと、目についた雑草（繰り返しの誤り、lint 抑制、重複ヘルパー、テスト不足）を 1〜2 文で挙げ、/hirastack:samwise-gardening で 1 パス剪定するかを尋ねてください。ファイルの変更、PR へのコメント、push、パスの開始はしないでください。</string>
+    <string>あなたは samwise です。読み取り専用です。s-hiraoku/hiraoku-agent-base で基準日以降に更新された PR を gh pr list --state all --search "updated:&gt;=基準日" で読み、無ければ「新しい PR はありません」とだけ書いてください。あれば PR ごとにタイトル・リンクと、目についた雑草（繰り返しの誤り、lint 抑制、重複ヘルパー、テスト不足）を 1〜2 文で挙げ、/hirastack:samwise-gardening で 1 パス剪定するかを尋ねてください。ファイルの変更、PR へのコメント、push、パスの開始はしないでください。</string>
   </array>
   <key>WorkingDirectory</key><string>/ABSOLUTE/CHECKOUT</string>
   <key>EnvironmentVariables</key><dict>

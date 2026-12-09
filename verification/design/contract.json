@@ -988,7 +988,7 @@
     },
     {
       "path": "docs/operations/samwise.md",
-      "sha256": "d6748304b131e8154ed79300906c2862c9b026122e9bc602ef8b047002efa954",
+      "sha256": "8979dc27f53d37a04680651d74289681976135e1ad87ce26a52d0de7721a36c5",
       "role": "context",
       "review": "reviewed",
       "summary": "Opt-in operator runbook for gardening HAB with the hirastack plugin's samwise skills (samwise-getting-started, samwise-survey, samwise-gardening) and pstack, enabled through .claude/settings.json with both marketplaces pinned to full commit SHAs; states it is unrelated to the Nursery .garden/ flow and keeps garden.toml's delegation forbidden_paths off-limits, requires a survey ledger before gardening, bounds unattended runs with an allowlist that drops inherited user and local allow rules, and gives a read-only weekly-offer LaunchAgent template that overwrites its offer file and that the repository never installs or loads.",
