@@ -7,13 +7,15 @@
     "hirastack": {
       "source": {
         "source": "github",
-        "repo": "s-hiraoku/hirastack"
+        "repo": "s-hiraoku/hirastack",
+        "ref": "4aa3288d821972fb5a5633aaf6007668479e2991"
       }
     },
     "cursor-plugins": {
       "source": {
         "source": "github",
-        "repo": "cursor/plugins"
+        "repo": "cursor/plugins",
+        "ref": "317409ed175db476b48faf419dd5625b6c140201"
       }
     }
   }
