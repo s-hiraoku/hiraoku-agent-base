@@ -267,20 +267,50 @@ test("later folds the card to its status line", async () => {
   assert.match(root.children[0].textContent, /あとで対応します/);
 });
 
-test("an empty inbox and a result without messages say so", async () => {
-  const { root, deliver } = boot();
+test("an empty inbox draws nothing and a result without messages says so", async () => {
+  const { root, sent, deliver } = boot();
   deliver({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
     params: { structuredContent: { messages: [] } },
   });
-  assert.equal(root.textContent, "新しいメッセージはありません。");
+  assert.equal(root.children.length, 0);
+  assert.ok(sent.at(-1).method === "ui/notifications/size-changed");
   deliver({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
     params: { isError: true },
   });
   assert.equal(root.textContent, "受信箱を読めませんでした。");
+});
+
+// Issue #333: one message read once, replied to, then reread with include_read was drawn as
+// three cards, as if it had arrived three times. Only new mail becomes a card.
+test("a reread of mail already read draws no card, so one message never looks like it arrived again", () => {
+  const { root, deliver } = boot();
+  const result = (...messages) =>
+    deliver({
+      jsonrpc: "2.0",
+      method: "ui/notifications/tool-result",
+      params: { structuredContent: { messages } },
+    });
+  result({ ...message("m1", "first"), new: true });
+  assert.equal(root.children.length, 1);
+  assert.match(root.textContent, /first/);
+
+  // include_read / read_history / message_id: the same message comes back with new: false.
+  result({ ...message("m1", "first"), new: false });
+  assert.equal(root.children.length, 0);
+  assert.doesNotMatch(root.textContent, /first/);
+
+  // A mixed result draws only the new one.
+  result(
+    { ...message("m1", "first"), new: false },
+    { ...message("m2", "second"), new: true },
+  );
+  assert.equal(root.children.length, 1);
+  assert.match(root.textContent, /second/);
+  assert.doesNotMatch(root.textContent, /first/);
 });
 
 test("the card is never an empty frame before the result, and sends initialized even if ui/initialize fails", async () => {
@@ -320,7 +350,7 @@ test("ChatGPT's window.openai.toolOutput and openai:set_globals draw the card to
     method: "ui/notifications/tool-result",
     params: { structuredContent: { messages: [] } },
   });
-  assert.match(later.root.textContent, /新しいメッセージはありません/);
+  assert.equal(later.root.children.length, 0);
 });
 
 test("the reported height is the content at max-content, not the frame's own height", () => {
@@ -350,10 +380,10 @@ test("the reported height is the content at max-content, not the frame's own hei
 // changes, give the page a new URI in src/hab/inbox-app.ts (and move the old one to
 // HAB_INBOX_APP_LEGACY_URIS), then update both values here.
 test("a changed page gets a new URI, so hosts do not keep showing the old one", () => {
-  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v3");
+  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v4");
   assert.equal(
     createHash("sha256").update(HAB_INBOX_APP_HTML).digest("hex"),
-    "395a05c16dee59b742bb94a3947d44595d52dab1933b1bce9a5b54c04b23d4fc",
+    "c511e84dd9e3cff84dc6ab2299c999c783e34ce2248bcfc9d160a95713fc6c26",
   );
   assert.ok(!HAB_INBOX_APP_LEGACY_URIS.includes(HAB_INBOX_APP_URI));
 });
