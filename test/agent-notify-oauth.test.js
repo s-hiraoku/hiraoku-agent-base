@@ -242,7 +242,7 @@ test("login uses PKCE through the loopback callback and stores the grant", async
         expires_in: 600,
       },
     ],
-    150,
+    1000,
   );
   const port = await freePort();
   const redirect = `http://127.0.0.1:${port}/callback`;
@@ -270,7 +270,10 @@ test("login uses PKCE through the loopback callback and stores the grant", async
   assert.equal(stray.status, 400);
   const callback = `${redirect}?code=synthetic-code&state=${q.get("state")}`;
   const first = globalThis.fetch(callback);
-  await new Promise((r) => setTimeout(r, 50));
+  // Wait until the exchange has actually started, not a fixed 50 ms: on a
+  // loaded CI runner the callback may not have reached the issuer yet, and
+  // the reload below would then be the one that spends the code.
+  while (!issuer.calls.length) await new Promise((r) => setTimeout(r, 10));
   // A reload while the code is being exchanged does not spend it again.
   const reload = await globalThis.fetch(callback);
   assert.equal(reload.status, 409);

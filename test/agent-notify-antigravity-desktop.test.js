@@ -324,16 +324,23 @@ test("the relay never resends: failed, timed out, interrupted, expired and inval
   await n.check();
   await n.decide("m1", "accept");
   f.agentapi.answer({ code: 3 });
-  const relay = f.relay({ send_timeout_ms: 300 });
+  // The failed send gets the default timeout: a short budget also covers
+  // spawning the fake agentapi, which a loaded CI runner can exceed, turning
+  // the expected failure into a timeout. Only the timed-out send below uses
+  // the short budget, where a slow spawn still times out.
+  const relay = f.relay();
   relay.start();
   await relay.drain();
   assert.equal(f.inDir("failed").length, 1);
   await relay.drain();
   assert.equal(f.agentapi.calls().length, 1);
+  relay.stop();
 
   await n.decide("m2", "accept");
-  f.agentapi.answer({ wait_ms: 3000 });
-  await relay.drain();
+  f.agentapi.answer({ wait_ms: 30_000 });
+  const timingOut = f.relay({ send_timeout_ms: 5000 });
+  timingOut.start();
+  await timingOut.drain();
   assert.equal(f.inDir("unknown").length, 1);
   assert.equal(f.agentapi.calls().length, 2);
 
@@ -377,7 +384,7 @@ test("the relay never resends: failed, timed out, interrupted, expired and inval
   writeFileSync(join(f.spool, ".000000000000005-tmp.json.abc.tmp"), "{", {
     mode: 0o600,
   });
-  relay.stop();
+  timingOut.stop();
   const restarted = f.relay();
   restarted.start();
   assert.deepEqual(f.inDir("sending"), []);

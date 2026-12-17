@@ -362,13 +362,17 @@ test("nothing runs when HAB cannot be told the mail was read", async (t) => {
 
 test("a stalled run is unknown and is not resent; a gone conversation is unsupported", async (t) => {
   const f = setup(t, { unread: [message("m1"), message("m2")] });
-  f.config.screen.cli.timeout_ms = 1000;
+  f.config.screen.cli.timeout_ms = 5000;
   const n = f.make();
   await n.check();
-  f.agy.answer({ before_ms: 5000 });
+  f.agy.answer({ before_ms: 30_000 });
   assert.equal((await n.decide("m1", "accept")).state, "unknown");
+  // The gone-conversation answer gets a generous timeout: the 5 s budget
+  // above also covers spawning the fake agy, which a loaded CI runner can
+  // exceed, turning the expected unsupported into a timeout.
+  f.config.screen.cli.timeout_ms = 20_000;
   f.agy.answer({ init: null });
-  assert.equal((await n.decide("m2", "accept")).state, "unsupported");
+  assert.equal((await f.make().decide("m2", "accept")).state, "unsupported");
   await n.check();
   await f.make().check();
   assert.equal(f.agy.calls().length, 2);
