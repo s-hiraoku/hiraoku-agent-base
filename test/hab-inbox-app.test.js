@@ -104,6 +104,7 @@ const message = (id, text, patch = {}) => {
     message_id: id,
     from: fields.from,
     text,
+    new: patch.new ?? true,
     presentation: incomingPresentation(fields),
   };
 };
@@ -267,14 +268,30 @@ test("later folds the card to its status line", async () => {
   assert.match(root.children[0].textContent, /あとで対応します/);
 });
 
-test("an empty inbox and a result without messages say so", async () => {
-  const { root, deliver } = boot();
+// The stand-in DOM has no layout: give the page the height a browser would, 0 when empty.
+function contentHeight({ root, document }) {
+  document.documentElement.getBoundingClientRect = () => ({
+    width: 400,
+    height: root.children.length ? 200 : 0,
+  });
+}
+
+test("an empty inbox draws nothing, and a result without messages says it could not read", async () => {
+  const page = boot();
+  const { root, sent, deliver } = page;
+  contentHeight(page);
   deliver({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
     params: { structuredContent: { messages: [] } },
   });
-  assert.equal(root.textContent, "新しいメッセージはありません。");
+  assert.equal(root.children.length, 0);
+  assert.equal(root.textContent, "");
+  assert.equal(
+    sent.filter((m) => m.method === "ui/notifications/size-changed").at(-1)
+      .params.height,
+    0,
+  );
   deliver({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
@@ -320,7 +337,46 @@ test("ChatGPT's window.openai.toolOutput and openai:set_globals draw the card to
     method: "ui/notifications/tool-result",
     params: { structuredContent: { messages: [] } },
   });
-  assert.match(later.root.textContent, /新しいメッセージはありません/);
+  assert.equal(later.root.children.length, 0);
+});
+
+// #333: hab_inbox carries the card in its tool definition, so the host draws the page on
+// every call. Mail already read (include_read, read_history, message_id) must not come back
+// as a card, or one message looks like new mail each time it is read again.
+test("only new messages become cards; re-reading already-read mail adds none", async () => {
+  const page = boot();
+  const { root, sent, deliver } = page;
+  contentHeight(page);
+  const result = (messages) =>
+    deliver({
+      jsonrpc: "2.0",
+      method: "ui/notifications/tool-result",
+      params: { structuredContent: { messages } },
+    });
+  const height = () =>
+    sent.filter((m) => m.method === "ui/notifications/size-changed").at(-1)
+      .params.height;
+  // First read: the message arrives new and is drawn once.
+  result([message("m1", "first")]);
+  assert.equal(root.children.length, 1);
+  assert.match(root.textContent, /first/);
+  // include_read with new mail too: only the new one is drawn.
+  result([
+    message("m2", "second"),
+    message("m1", "first", { new: false }),
+  ]);
+  assert.equal(root.children.length, 1);
+  assert.match(root.textContent, /second/);
+  assert.doesNotMatch(root.textContent, /first/);
+  // include_read, read_history or message_id with only read mail: no card at all.
+  result([message("m1", "first", { new: false })]);
+  assert.equal(root.children.length, 0);
+  assert.equal(height(), 0);
+  // A message without `new` is not taken as new mail either.
+  const legacy = message("m3", "third");
+  delete legacy.new;
+  result([legacy]);
+  assert.equal(root.children.length, 0);
 });
 
 test("the reported height is the content at max-content, not the frame's own height", () => {
@@ -350,10 +406,10 @@ test("the reported height is the content at max-content, not the frame's own hei
 // changes, give the page a new URI in src/hab/inbox-app.ts (and move the old one to
 // HAB_INBOX_APP_LEGACY_URIS), then update both values here.
 test("a changed page gets a new URI, so hosts do not keep showing the old one", () => {
-  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v3");
+  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v4");
   assert.equal(
     createHash("sha256").update(HAB_INBOX_APP_HTML).digest("hex"),
-    "395a05c16dee59b742bb94a3947d44595d52dab1933b1bce9a5b54c04b23d4fc",
+    "85fb93b85b873a96099fd01f04a3bcff8468ca6371686a6f63adfc7384b42fc5",
   );
   assert.ok(!HAB_INBOX_APP_LEGACY_URIS.includes(HAB_INBOX_APP_URI));
 });

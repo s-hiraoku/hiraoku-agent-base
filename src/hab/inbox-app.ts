@@ -8,6 +8,12 @@
  * `ui/notifications/tool-result`), reads each message's `presentation` and `text` from the
  * result's structuredContent, and draws the sender's words with `textContent` only.
  *
+ * The card draws only messages that arrived new in this call (`new: true`). hab_inbox
+ * carries the card in its tool definition, so the host draws the page on every call,
+ * re-reads included (include_read, read_history, message_id); drawing those again made one
+ * message look like fresh mail each time it was read (#333). A call with nothing new draws
+ * nothing and reports a height of 0; the text result still tells the model what it read.
+ *
  * Buttons change nothing in HAB: hab_inbox already marked the messages read. The accept
  * choice (返信する／会話に渡す) sends the user a prepared message into the conversation
  * (`ui/message`) so the model drafts the reply and shows it before sending; a host that
@@ -23,13 +29,15 @@
  * Versioned like a cache key: hosts such as claude.ai and Claude Duet keep the page they
  * first read for a URI, so any change to the page gets a new URI. v2: the ambient look and
  * the copy fallback (PR #295) never reached hosts that had cached v1. v3: the
- * model-context fallback. test/hab-inbox-app.test.js pins the page's hash to the URI.
+ * model-context fallback. v4: only new messages, nothing for re-reads (#333).
+ * test/hab-inbox-app.test.js pins the page's hash to the URI.
  */
-export const HAB_INBOX_APP_URI = "ui://hab/inbox-v3";
+export const HAB_INBOX_APP_URI = "ui://hab/inbox-v4";
 /** Earlier URIs still answer with the current page, for a host holding an old tool list. */
 export const HAB_INBOX_APP_LEGACY_URIS = Object.freeze([
   "ui://hab/inbox-v1",
   "ui://hab/inbox-v2",
+  "ui://hab/inbox-v3",
 ]);
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -185,8 +193,9 @@ function render(result) {
     : null;
   root.replaceChildren();
   if (!messages) root.append(el("p", "empty", "受信箱を読めませんでした。"));
-  else if (!messages.length) root.append(el("p", "empty", "新しいメッセージはありません。"));
-  else for (const message of messages) root.append(card(message));
+  // Only mail that arrived new in this call. Already-read mail was shown when it came in;
+  // with nothing new the page stays empty, so a re-read or an empty inbox adds no card.
+  else for (const message of messages) if (message && message.new === true) root.append(card(message));
   reportSize();
 }
 function applyContext(context) {
