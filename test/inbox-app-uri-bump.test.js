@@ -43,6 +43,39 @@ function currentSource() {
   return readFileSync(join(repoRoot, INBOX_APP_FILE), "utf8");
 }
 
+// Synthetic edits follow whatever version the live page is on, so the next real
+// bump (v5, then v6, …) does not make these replacements miss and fail.
+function declaredUri(source) {
+  const match = source.match(
+    /^export const HAB_INBOX_APP_URI = "(ui:\/\/hab\/inbox-v([1-9]\d*))";/m,
+  );
+  assert.ok(match, "HAB_INBOX_APP_URI declaration");
+  return {
+    uri: match[1],
+    version: Number(match[2]),
+    line: source.slice(0, match.index).split("\n").length,
+  };
+}
+
+function withPageEdit(source) {
+  assert.ok(source.includes("</title>"), "inbox page title");
+  return source.replace("</title>", ".</title>");
+}
+
+function withUri(source, uri) {
+  const declared = declaredUri(source);
+  return source.replace(
+    `export const HAB_INBOX_APP_URI = "${declared.uri}";`,
+    `export const HAB_INBOX_APP_URI = "${uri}";`,
+  );
+}
+
+function keepServing(source, uri) {
+  const legacy = "export const HAB_INBOX_APP_LEGACY_URIS = Object.freeze([";
+  assert.ok(source.includes(legacy), "legacy URI list");
+  return source.replace(legacy, `${legacy}\n  "${uri}",`);
+}
+
 test("the check hashes the page the module serves", async () => {
   const page = await loadInboxPage(currentSource());
   assert.equal(page.uri, HAB_INBOX_APP_URI);
@@ -72,56 +105,61 @@ test("the v2, v3 and v4 bumps keep every URI a host might still hold", async () 
   assert.deepEqual(await problemsAt(BUMPED_TO_V4), []);
 });
 
+function bumpedPage(source) {
+  const declared = declaredUri(source);
+  const next = `ui://hab/inbox-v${declared.version + 1}`;
+  return withPageEdit(keepServing(withUri(source, next), declared.uri));
+}
+
 test("editing the hash pin's page without a new URI still fails", async () => {
   const base = currentSource();
-  const changed = base.replace(
-    "<title>HAB 受信箱</title>",
-    "<title>HAB 受信箱 </title>",
-  );
-  assert.notEqual(changed, base);
+  const declared = declaredUri(base);
+  const changed = withPageEdit(base);
   assert.deepEqual(await inboxUriProblems(changed, base), [
-    stayedOn(30, "ui://hab/inbox-v4", "ui://hab/inbox-v5"),
+    stayedOn(
+      declared.line,
+      declared.uri,
+      `ui://hab/inbox-v${declared.version + 1}`,
+    ),
   ]);
 });
 
 test("the next URI, with the previous one still served, passes", async () => {
   const base = currentSource();
-  const bumped = base
-    .replace(
-      'export const HAB_INBOX_APP_URI = "ui://hab/inbox-v4";',
-      'export const HAB_INBOX_APP_URI = "ui://hab/inbox-v5";',
-    )
-    .replace(
-      'Object.freeze([\n  "ui://hab/inbox-v1",',
-      'Object.freeze([\n  "ui://hab/inbox-v1",\n  "ui://hab/inbox-v4",',
-    )
-    .replace("<title>HAB 受信箱</title>", "<title>HAB 受信箱 </title>");
-  assert.deepEqual(await inboxUriProblems(bumped, base), []);
+  assert.deepEqual(await inboxUriProblems(bumpedPage(base), base), []);
+});
+
+test("a second legitimate bump still passes after the page has already moved on", async () => {
+  const base = currentSource();
+  const once = bumpedPage(base);
+  assert.deepEqual(await inboxUriProblems(once, base), []);
+  assert.deepEqual(await inboxUriProblems(bumpedPage(once), once), []);
 });
 
 test("a page change that skips a version still names the next URI", async () => {
   const base = currentSource();
-  const skipped = base
-    .replace(
-      'export const HAB_INBOX_APP_URI = "ui://hab/inbox-v4";',
-      'export const HAB_INBOX_APP_URI = "ui://hab/inbox-v6";',
-    )
-    .replace(
-      'Object.freeze([\n  "ui://hab/inbox-v1",',
-      'Object.freeze([\n  "ui://hab/inbox-v1",\n  "ui://hab/inbox-v4",',
-    )
-    .replace("<title>HAB 受信箱</title>", "<title>HAB 受信箱 </title>");
+  const declared = declaredUri(base);
+  const skippedUri = `ui://hab/inbox-v${declared.version + 2}`;
+  const skipped = withPageEdit(keepServing(withUri(base, skippedUri), declared.uri));
   assert.deepEqual(await inboxUriProblems(skipped, base), [
-    stayedOn(30, "ui://hab/inbox-v6", "ui://hab/inbox-v5", "ui://hab/inbox-v4"),
+    stayedOn(
+      declared.line,
+      skippedUri,
+      `ui://hab/inbox-v${declared.version + 1}`,
+      declared.uri,
+    ),
   ]);
 });
 
 test("dropping a URI a host may still hold fails and names that URI", async () => {
   const base = currentSource();
-  const dropped = base.replace('  "ui://hab/inbox-v1",\n', "");
+  const page = await loadInboxPage(base);
+  const held = page.legacy[0];
+  const dropped = base.replace(`  "${held}",\n`, "");
+  assert.notEqual(dropped, base);
   assert.deepEqual(await inboxUriProblems(dropped, base), [
     [
-      `${INBOX_APP_FILE}:30: ui://hab/inbox-v1 is no longer served.`,
+      `${INBOX_APP_FILE}:${declaredUri(base).line}: ${held} is no longer served.`,
       "Add it to HAB_INBOX_APP_LEGACY_URIS so a host still holding that URI gets the current page.",
     ].join(" "),
   ]);
