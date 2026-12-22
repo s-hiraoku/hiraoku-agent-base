@@ -190,7 +190,11 @@ function wire(
                 "Content-Type": "application/json",
                 "MCP-Protocol-Version": "2026-07-28",
                 "Mcp-Method": rpcMethod,
-                ...(tool ? { "Mcp-Name": tool } : {}),
+                ...(tool
+                  ? { "Mcp-Name": tool }
+                  : rpcMethod.startsWith("events/") && params?.name
+                    ? { "Mcp-Name": params.name }
+                    : {}),
               }
             : {}),
           ...(token ? { Authorization: "Bearer " + token } : {}),
