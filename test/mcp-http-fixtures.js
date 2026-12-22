@@ -54,6 +54,13 @@ export function envelope(method = "tools/list", params = {}, modern = true) {
       : params,
   };
 }
+/** The body value a modern client mirrors in Mcp-Name (SEP-2243, SEP-3415 events/*). */
+function mcpName(method, params) {
+  if (method === "resources/read") return params?.uri;
+  if (method === "tools/call" || method.startsWith("events/"))
+    return params?.name;
+  return undefined;
+}
 export function request(method = "tools/list", params = {}, patch = {}) {
   const modern = patch.modern !== false,
     data = envelope(method, params, modern);
@@ -65,7 +72,9 @@ export function request(method = "tools/list", params = {}, patch = {}) {
       ? {
           "MCP-Protocol-Version": "2026-07-28",
           "Mcp-Method": method,
-          ...(method === "tools/call" ? { "Mcp-Name": params.name } : {}),
+          ...(mcpName(method, params) === undefined
+            ? {}
+            : { "Mcp-Name": mcpName(method, params) }),
         }
       : {}),
     ...patch.headers,
