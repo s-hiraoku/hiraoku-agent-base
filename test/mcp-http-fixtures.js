@@ -18,7 +18,7 @@ export const policy = {
   allowed_origins: ["https://console.example"],
   max_request_bytes: 65536,
   max_response_bytes: 131072,
-  timeout_ms: 2000,
+  timeout_ms: 30_000,
   max_active_requests: 4,
   requests_per_window: 120,
   window_ms: 60000,
