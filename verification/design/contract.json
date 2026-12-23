@@ -1210,7 +1210,7 @@
     },
     {
       "path": "docs/samwise/ledger.md",
-      "sha256": "db105f822341da083932c72f021ac011a2b8d96f1115339314a3823c18d7ba1a",
+      "sha256": "e30cf0660c1b91aa0aff389cbc9de09133fd54eb9a42d607816770c97eee70c4",
       "role": "context",
       "review": "reviewed",
       "summary": "samwise survey ledger: one table of safeguards across seven layers (shape, static analysis, tests, formal methods, runtime, feedback loop, agent judgment). Each row states a safeguard, a shell check run from the repository root (exit 0 means the safeguard is in place) and its last recorded status; manual rows are never marked pass. A fail row is a missing safeguard, not a product defect or an adopted requirement. The dated list below the table records each survey. It adds no product behavior or authority.",
