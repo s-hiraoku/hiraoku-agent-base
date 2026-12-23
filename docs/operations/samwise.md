@@ -25,7 +25,7 @@ you trust this folder, and then offers to install the plugins. To install them b
 hand at the same commits:
 
 ```sh
-claude plugin marketplace add s-hiraoku/hirastack@4aa3288d821972fb5a5633aaf6007668479e2991
+claude plugin marketplace add s-hiraoku/hirastack@ce878fff26e18877c5c2e4f3a896e6964777e553
 claude plugin install hirastack@hirastack
 claude plugin marketplace add cursor/plugins@317409ed175db476b48faf419dd5625b6c140201
 claude plugin install pstack@cursor-plugins
@@ -65,13 +65,28 @@ commands is not a boundary: a Bash rule matches the command as written, so
 `Bash(git push *)` does not stop `git -C . push` or
 `gh api -X POST repos/.../pulls`.
 
-## Weekly offer under a user LaunchAgent
+## Weekly offer
 
-`samwise-getting-started` schedules the weekly offer with the agent's own scheduling
-feature. On this Mac mini you can use a user LaunchAgent instead. The job only
-proposes a pass: it reads PRs updated since a cutoff date with `gh` and writes an
-offer file. It edits no repository file, comments on no PR and pushes nothing.
-Nothing in the repository installs or loads it.
+`/hirastack:samwise-getting-started` picks a scheduler, tells you which one and why,
+and registers the offer only after you say yes. It tries the agent's own cloud
+schedule first, then launchd on this Mac mini. The offer only proposes a pass: it
+edits no repository file, comments on no PR and pushes nothing. Under launchd that
+is enforced, because Claude reads the diffs with every tool turned off. In a cloud
+schedule it is an instruction in the prompt, not a lock.
+
+For launchd the skill runs its bundled `schedule.py`, which writes the LaunchAgent
+`local.samwise.weekly-offer`, reads it back and fires one test run. Offers land in
+`~/.samwise/offers/`. One job covers every repository you name, so run the skill once
+for all of them, not once per repository. Ask the skill to check or remove the offer:
+it runs the script's `status` or `uninstall`. Nothing in this repository installs or
+loads the job.
+
+### By hand, without the skill
+
+Use this only if you don't use the skill's launchd job. Both use the same label, and
+`schedule.py` refuses to install over a job it did not write. If you loaded this
+template before, remove it first with the `bootout` step below. This job reads PRs
+updated since a cutoff date with `gh` and writes one offer file for this repository.
 
 Check that neither the label nor its plist belongs to an existing job. Create the
 output folder first, because launchd does not create it:
