@@ -43,14 +43,14 @@ plugin instead, and stops if any is missing.
 ## Survey first, then garden
 
 `samwise-gardening` works from a ledger: one table of safeguards, each with a shell
-check that passes or fails. HAB has no ledger yet, so the first run is
-`/hirastack:samwise-survey`. It writes only `docs/samwise/ledger.md` (or the path
-chosen in `/hirastack:samwise-getting-started`) and opens it as one small PR. A new
-tracked document must also be registered in
-[`verification/design/contract.json`](../../verification/design/contract.json), or
-the `automated-design-scope` check fails.
+check that passes or fails. HAB's ledger is
+[`docs/samwise/ledger.md`](../samwise/ledger.md). `/hirastack:samwise-survey` updates
+it and opens the change as one small PR. Every edit to the ledger changes its hash, so
+update its entry in
+[`verification/design/contract.json`](../../verification/design/contract.json) in the
+same PR, or the `automated-design-scope` check fails.
 
-After the ledger is merged, run `/hirastack:samwise-gardening` at the repository root.
+To garden, run `/hirastack:samwise-gardening` at the repository root.
 A pass starts only after the owner says yes. Work happens in a fresh `git worktree`
 on its own branch, one small PR per weed, never merged by samwise. Before
 committing, run `npm run lint`, `npm run typecheck` and `npm test`.
