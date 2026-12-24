@@ -23,7 +23,12 @@ import {
   prepareMigrationTarget,
   verifyHostBackup,
 } from "../src/host/backup.ts";
-import { hostAdminConnect } from "../src/host/admin.ts";
+import {
+  hostAdminConnect,
+  hostAdminDisconnect,
+  hostAdminRename,
+  hostAdminStatus,
+} from "../src/host/admin.ts";
 import { readHostConfig, readOperatorBearer } from "../src/host/config.ts";
 import { startHost } from "../src/host/start.ts";
 import { main as backupCliMain } from "../scripts/hab-backup.ts";
@@ -513,6 +518,204 @@ test("prepareMigrationTarget migrates state, secrets, doorbells, and messages to
     await migratedHost.close();
   }
 });
+
+function registryVersion(directory) {
+  const db = new DatabaseSync(join(directory, "registry.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    return db.prepare("SELECT version FROM hab_registry_meta WHERE id=1").get()
+      .version;
+  } finally {
+    db.close();
+  }
+}
+
+const agentIds = (configPath) =>
+  Object.fromEntries(
+    hostAdminStatus(configPath).addresses.map((entry) => [
+      entry.address,
+      entry.agent_id,
+    ]),
+  );
+
+for (const rename of [false, true]) {
+  const version = rename ? 3 : 2;
+  test(`a stopped-host backup restores Registry v${version} with its read state, agent IDs, and revocations`, async (t) => {
+    const f = await fixture(t);
+    const port = await allocateFreePort();
+    const url = `http://127.0.0.1:${port}/mcp`;
+    f.config.port = port;
+    if (rename) f.config.registry.agent_rename = true;
+    writeFileSync(f.configPath, JSON.stringify(f.config), { mode: 0o600 });
+
+    const tokens = {
+      alice: "a".repeat(64),
+      bob: "b".repeat(64),
+      carol: "c".repeat(64),
+      mallory: "d".repeat(64),
+    };
+    const now = Date.now();
+    f.write("credentials.local.json", {
+      version: 1,
+      credentials: Object.entries(tokens).map(([name, token]) => ({
+        sha256: createHash("sha256").update(token).digest("hex"),
+        principal: {
+          issuer: "urn:synthetic:local",
+          audience: url,
+          subject: "synthetic-owner",
+          client_id: "synthetic-client",
+          connection_id: `conn-${name}`,
+        },
+        issued_at: new Date(now).toISOString(),
+        expires_at: new Date(now + 900_000).toISOString(),
+      })),
+    });
+
+    const initHost = await startHost(f.configPath);
+    await initHost.close();
+    for (const [name, address] of [
+      ["alice", "alice@dots.hab"],
+      ["bob", "bob@hermes.hab"],
+      ["carol", "carol@dots.hab"],
+    ])
+      hostAdminConnect(f.configPath, {
+        address,
+        connection_id: `conn-${name}`,
+      });
+
+    const call = async (host, name, tool, args) => {
+      const res = await callMcp(host.url, tokens[name], tool, args);
+      assert.equal(res.status, 200);
+      assert.ok(!res.body.result?.isError, JSON.stringify(res.body));
+      return res.body.result.structuredContent;
+    };
+
+    let ackedId;
+    let unreadId;
+    const srcHost = await startHost(f.configPath);
+    try {
+      ackedId = (
+        await call(srcHost, "alice", "hab_send", {
+          to: "bob@hermes.hab",
+          text: "read before backup",
+        })
+      ).message_id;
+      const read = await call(srcHost, "bob", "hab_inbox", {});
+      assert.deepEqual(
+        read.messages.map((message) => message.message_id),
+        [ackedId],
+      );
+      unreadId = (
+        await call(srcHost, "alice", "hab_send", {
+          to: "bob@hermes.hab",
+          text: "unread at backup",
+        })
+      ).message_id;
+      // The token works until the disconnect, so its refusal later is the revocation.
+      await call(srcHost, "carol", "hab_inbox", {});
+      hostAdminDisconnect(f.configPath, "carol@dots.hab");
+    } finally {
+      await srcHost.close();
+    }
+
+    let bobAddress = "bob@hermes.hab";
+    if (rename) {
+      const bob = hostAdminStatus(f.configPath).addresses.find(
+        (entry) => entry.address === bobAddress,
+      );
+      bobAddress = hostAdminRename(f.configPath, {
+        request_id: "rename-bob",
+        agent_id: bob.agent_id,
+        expected_epoch: bob.epoch,
+        expected_address: bob.address,
+        bot_name: "robert",
+      }).agent.address;
+      assert.equal(bobAddress, "robert@hermes.hab");
+    }
+
+    const sourceIds = agentIds(f.configPath);
+    assert.deepEqual(
+      Object.keys(sourceIds).sort(),
+      ["alice@dots.hab", bobAddress, "carol@dots.hab"].sort(),
+    );
+    assert.equal(registryVersion(f.config.directory), version);
+
+    const backupDir = join(makeTempDir(t, "hab-restore-bundle-"), "bundle");
+    createHostBackup({
+      configPath: f.configPath,
+      outDir: backupDir,
+      includeSecrets: true,
+    });
+    assert.equal(verifyHostBackup(backupDir).ok, true);
+
+    const targetRoot = makeTempDir(t, "hab-restore-target-");
+    const stateDir = join(targetRoot, "state");
+    const prepared = prepareMigrationTarget({
+      backupDir,
+      stateDir,
+      configDir: join(targetRoot, "etc"),
+      auditDir: join(targetRoot, "logs"),
+      port,
+    });
+
+    const restored = await startHost(prepared.config_path);
+    try {
+      assert.equal(registryVersion(stateDir), version);
+      assert.deepEqual(agentIds(prepared.config_path), sourceIds);
+
+      const acked = await call(restored, "alice", "hab_status", {
+        message_id: ackedId,
+      });
+      assert.equal(acked.state, "acked");
+
+      const first = await call(restored, "bob", "hab_inbox", {});
+      assert.deepEqual(
+        first.messages.map((message) => [
+          message.message_id,
+          message.text,
+          message.new,
+        ]),
+        [[unreadId, "unread at backup", true]],
+      );
+      const second = await call(restored, "bob", "hab_inbox", {});
+      assert.deepEqual(second.messages, []);
+
+      const refused = await callMcp(
+        restored.url,
+        tokens.carol,
+        "hab_inbox",
+        {},
+      );
+      assert.equal(refused.body.result.isError, true);
+      assert.equal(refused.body.result.structuredContent.error, "forbidden");
+      assert.equal(refused.body.result.structuredContent.messages, undefined);
+
+      if (rename) {
+        const { message_id } = await call(restored, "alice", "hab_send", {
+          to: bobAddress,
+          text: "sent to the new name after restore",
+        });
+        const inbox = await call(restored, "bob", "hab_inbox", {});
+        assert.deepEqual(
+          inbox.messages.map((message) => message.message_id),
+          [message_id],
+        );
+        assert.throws(
+          () =>
+            hostAdminConnect(prepared.config_path, {
+              address: "bob@hermes.hab",
+              connection_id: "conn-mallory",
+            }),
+          { code: "registry_name_reserved" },
+        );
+        assert.deepEqual(agentIds(prepared.config_path), sourceIds);
+      }
+    } finally {
+      await restored.close();
+    }
+  });
+}
 
 test("prepareMigrationTarget refuses missing secrets, non-empty targets, and non-HTTPS resource_url", async (t) => {
   const f = await fixture(t);
