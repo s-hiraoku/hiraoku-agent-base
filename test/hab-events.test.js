@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as macrotask } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { createServer as createHttpServer } from "node:http";
 import { HabHttpGateway } from "../src/hab/http.ts";
@@ -710,23 +711,47 @@ test("operators can see the latest ring and how the callback answered it", async
 });
 
 test("a slow delivery pass is not mistaken for an outage", async (t) => {
-  // Each POST takes far longer than the outage threshold, while the threshold stays wide
-  // enough that an ordinary timer stall on a busy CI runner (2026-11-19: about 200 ms) is
-  // not one.
+  // Both the clock and the dispatcher's timer are the test's, so a busy CI runner that
+  // stalls the event loop cannot look like an outage.
+  let now = Date.now();
+  const held = [];
   const f = await setup(t, {
-    delayMs: 1200,
-    events: { poll_ms: 100, outage_after_ms: 800, quiet: false },
+    // Each delivery stays open until the test releases it.
+    onEvent: () => new Promise((release) => held.push(release)),
+    events: {
+      now: () => now,
+      poll_ms: 100,
+      outage_after_ms: 800,
+      quiet: false,
+    },
   });
   const sub = await f.subscribe("a", { ttlMs: 600_000 });
   const until = Date.parse(sub.result.refreshBefore);
   await f.send("b", f.a.address, "one");
   await f.send("b", f.a.address, "two");
+  t.mock.timers.enable({ apis: ["setInterval"] });
   f.events.start();
-  // Wait for both deliveries rather than a fixed time: on a slow CI runner the two POSTs
-  // (2.4 s at least) have finished after 3.2 s only most of the time (2026-12-23: one).
-  const deadline = Date.now() + 15_000;
-  while (f.h.events().length < 2 && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 100));
+  const tick = () => {
+    now += 100;
+    t.mock.timers.tick(100);
+  };
+  try {
+    tick();
+    for (let delivery = 0; delivery < 2; delivery++) {
+      for (let i = 0; i < 100 && held.length <= delivery; i++)
+        await macrotask();
+      assert.equal(held.length, delivery + 1);
+      // 2 s in one POST, far past the threshold, with the ticks still coming.
+      for (let i = 0; i < 20; i++) tick();
+      held[delivery]();
+    }
+    // Let the held pass finish (it must not overlap the next one), then the next pass
+    // must find no gap to make up for.
+    await macrotask();
+    await f.events.dispatch();
+  } finally {
+    // close() waits for the running pass, so a failed assertion must not leave it held.
+    for (const release of held) release();
   }
   assert.equal(f.h.events().length, 2);
   assert.equal(f.events.subscriptions()[0].expires_at, until);
