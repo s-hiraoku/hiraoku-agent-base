@@ -1,4 +1,5 @@
 /** Transport-neutral HAB message wire contract. No IO, identity lookup or task execution. */
+import { createHash } from "node:crypto";
 export const CONTRACT_VERSION = 1 as const;
 /** Default deadline that agent SDK clients give the messages they build. */
 export const DELIVERY_TTL_MS = 3_600_000;
@@ -50,9 +51,19 @@ export function replayBoundSentAt(value: unknown): number | undefined {
 }
 export type Json =
   null | boolean | number | string | Json[] | { [key: string]: Json };
+/** A small file carried inside the message (ADR-041). */
+export interface FilePart {
+  type: "file";
+  name: string;
+  media_type: string;
+  size: number;
+  sha256: string;
+  content: { text: string } | { base64: string };
+}
 export type Part =
   | { type: "text"; text: string }
-  | { type: "data"; schema_id: string; schema_version: number; value: Json };
+  | { type: "data"; schema_id: string; schema_version: number; value: Json }
+  | FilePart;
 export interface Submission {
   version: 1;
   message_id: string;
@@ -72,28 +83,40 @@ export interface ContractLimits {
   parts: number;
   json_depth: number;
   json_nodes: number;
+  /** File parts are refused unless this is set. */
+  files?: FileLimits;
+}
+export interface FileLimits {
+  /** Largest text file (text/*, JSON, CSV), in bytes. */
+  text_file_bytes: number;
+  /** Largest image or PDF, in bytes. */
+  binary_file_bytes: number;
+  /** File parts per message. */
+  count: number;
+  /** All files of one message together, in bytes. */
+  total_bytes: number;
 }
 type ErrorCode =
   | "invalid_contract"
   | "unsupported_version"
   | "capacity_exceeded"
-  | "invalid_limits";
+  | "invalid_limits"
+  | "invalid_file_name"
+  | "unsupported_file_type"
+  | "invalid_file_content"
+  | "file_type_mismatch"
+  | "file_size_mismatch"
+  | "file_sha256_mismatch";
 export class ContractError extends Error {
   readonly code: ErrorCode;
-  constructor(
-    code:
-      | "invalid_contract"
-      | "unsupported_version"
-      | "capacity_exceeded"
-      | "invalid_limits",
-  ) {
+  constructor(code: ErrorCode) {
     super(code);
     this.name = "ContractError";
     this.code = code;
   }
 }
-const fail = (): never => {
-  throw new ContractError("invalid_contract");
+const fail = (code: ErrorCode = "invalid_contract"): never => {
+  throw new ContractError(code);
 };
 const encoder = new TextEncoder();
 const bytes = (s: string) => encoder.encode(s).byteLength;
@@ -150,18 +173,134 @@ const limitKeys = [
   "json_depth",
   "json_nodes",
 ] as const;
+const fileLimitKeys = [
+  "text_file_bytes",
+  "binary_file_bytes",
+  "count",
+  "total_bytes",
+] as const;
+function positiveLimits(
+  v: Record<string, unknown> | undefined,
+  keys: readonly string[],
+): boolean {
+  return (
+    !!v &&
+    Object.keys(v).length === keys.length &&
+    keys.every(
+      (k) =>
+        typeof v[k] === "number" &&
+        Number.isSafeInteger(v[k]) &&
+        (v[k] as number) >= 1,
+    )
+  );
+}
 export function validateLimits(limits: ContractLimits): void {
   const v = record(limits);
+  const { files, ...base } = v;
   if (
-    Object.keys(v).length !== limitKeys.length ||
-    limitKeys.some(
-      (k) =>
-        typeof v[k] !== "number" ||
-        !Number.isSafeInteger(v[k]) ||
-        (v[k] as number) < 1,
-    )
+    !positiveLimits(base, limitKeys) ||
+    (Object.hasOwn(v, "files") &&
+      !positiveLimits(files ? record(files) : undefined, fileLimitKeys))
   )
     throw new ContractError("invalid_limits");
+}
+const textType = /^(?:text\/[a-z0-9][a-z0-9.+-]{0,63}|application\/json)$/;
+const startsWith = (data: Buffer, magic: string, offset = 0) =>
+  data.subarray(offset, offset + magic.length).toString("latin1") === magic;
+/** Leading bytes each accepted non-text media type must have. */
+const binaryTypes = new Map<string, (data: Buffer) => boolean>([
+  ["image/png", (d) => startsWith(d, "\x89PNG\r\n\x1a\n")],
+  ["image/jpeg", (d) => startsWith(d, "\xff\xd8\xff")],
+  ["image/webp", (d) => startsWith(d, "RIFF") && startsWith(d, "WEBP", 8)],
+  ["image/gif", (d) => startsWith(d, "GIF87a") || startsWith(d, "GIF89a")],
+  ["application/pdf", (d) => startsWith(d, "%PDF-")],
+]);
+/** Names are display data, never paths. */
+function fileName(v: unknown): string {
+  if (
+    typeof v !== "string" ||
+    v === "" ||
+    v === "." ||
+    v.includes("..") ||
+    /[/\\\p{Cc}\p{Surrogate}]/u.test(v) ||
+    bytes(v) > 255
+  )
+    return fail("invalid_file_name");
+  return v;
+}
+/** Decodes content, refusing oversized input before allocating for it. */
+function fileData(
+  v: unknown,
+  max: number,
+): { content: FilePart["content"]; data: Buffer } {
+  const c = record(v);
+  fields(c, [], ["text", "base64"]);
+  if (Object.keys(c).length !== 1) return fail();
+  if (Object.hasOwn(c, "text")) {
+    const text = c.text;
+    if (typeof text !== "string") return fail();
+    cap(bytes(text), max);
+    // A lone surrogate has no UTF-8 form; encoding would silently replace it.
+    if (/\p{Surrogate}/u.test(text)) return fail("invalid_file_content");
+    return { content: { text }, data: Buffer.from(text, "utf8") };
+  }
+  const base64 = c.base64;
+  if (typeof base64 !== "string") return fail();
+  cap(base64.length, Math.ceil(max / 3) * 4);
+  const data = Buffer.from(base64, "base64");
+  // Only the canonical form round-trips: standard alphabet, padded, no spaces.
+  if (data.toString("base64") !== base64) return fail("invalid_file_content");
+  cap(data.byteLength, max);
+  return { content: { base64 }, data };
+}
+function isUtf8Text(data: Buffer): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return false;
+  }
+  return !data.includes(0);
+}
+function filePart(p: Record<string, unknown>, limits: FileLimits): FilePart {
+  fields(p, ["type", "name", "media_type", "size", "sha256", "content"]);
+  const name = fileName(p.name);
+  const mediaType = p.media_type;
+  if (typeof mediaType !== "string") return fail();
+  const isText = textType.test(mediaType);
+  const matches = binaryTypes.get(mediaType);
+  if (!isText && !matches) return fail("unsupported_file_type");
+  const size = integer(p.size, 0);
+  if (typeof p.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(p.sha256))
+    return fail();
+  const { content, data } = fileData(
+    p.content,
+    isText ? limits.text_file_bytes : limits.binary_file_bytes,
+  );
+  if (matches) {
+    if (!matches(data)) return fail("file_type_mismatch");
+  } else if (!isUtf8Text(data)) return fail("invalid_file_content");
+  if (size !== data.byteLength) return fail("file_size_mismatch");
+  if (p.sha256 !== createHash("sha256").update(data).digest("hex"))
+    return fail("file_sha256_mismatch");
+  return {
+    type: "file",
+    name,
+    media_type: mediaType,
+    size,
+    sha256: p.sha256,
+    content,
+  };
+}
+/** A file part is described by its metadata alone; other parts are unchanged. */
+function withoutContent(part: Part) {
+  if (part.type !== "file") return part;
+  return {
+    type: part.type,
+    name: part.name,
+    media_type: part.media_type,
+    size: part.size,
+    sha256: part.sha256,
+  };
 }
 /** Validate bounded JSON without invoking getters, toJSON or arbitrary serialization. */
 function json(
@@ -244,7 +383,9 @@ export function parseSubmission(
   if (!Array.isArray(body.parts) || !body.parts.length) return fail();
   cap(body.parts.length, limits.parts);
   let textBytes = 0,
-    dataBytes = 0;
+    dataBytes = 0,
+    files = 0,
+    fileBytes = 0;
   const parts = body.parts.map((raw): Part => {
     const p = record(raw);
     if (p.type === "text") {
@@ -266,6 +407,13 @@ export function parseSubmission(
         value,
       };
     }
+    if (p.type === "file" && limits.files) {
+      cap(++files, limits.files.count);
+      const file = filePart(p, limits.files);
+      fileBytes += file.size;
+      cap(fileBytes, limits.files.total_bytes);
+      return file;
+    }
     return fail();
   });
   let reply: Submission["in_reply_to"] = null;
@@ -285,11 +433,14 @@ export function parseSubmission(
     first_sent_at: v.first_sent_at as string,
     expires_at: v.expires_at as string,
   };
-  cap(bytes(JSON.stringify(result)), limits.envelope_bytes);
+  // File content is bounded by the file limits, not by the envelope.
+  const envelope = { ...result, body: { parts: parts.map(withoutContent) } };
+  cap(bytes(JSON.stringify(envelope)), limits.envelope_bytes);
   return result;
 }
 /** Stable comparison material; caller must add the verified sender before hashing.
  * Preserves part order and all JSON string contents; sorts only object keys.
+ * A file is compared by name, media type, size and SHA-256, not by its content.
  * This is not a public/loggable fingerprint and performs no authentication.
  */
 export function comparisonMaterial(
@@ -308,7 +459,11 @@ export function comparisonMaterial(
     return value;
   };
   return JSON.stringify(
-    sort({ sender_id: id(senderId), ...submission } as unknown as Json),
+    sort({
+      sender_id: id(senderId),
+      ...submission,
+      body: { parts: submission.body.parts.map(withoutContent) },
+    } as unknown as Json),
   );
 }
 

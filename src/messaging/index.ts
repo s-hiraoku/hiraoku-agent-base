@@ -18,6 +18,8 @@ export {
 export type {
   Json,
   Part,
+  FilePart,
+  FileLimits,
   Submission,
   ContractLimits,
   AckRequest,
