@@ -16,6 +16,7 @@
 | [設計判断（ADR）](hab-decisions.md) | 採用・不採用・保留の判断と理由 |
 | [エージェントの接続と導入を簡単にする](plans/agent-connection-and-receive.md) | doctor、承認待ちからの登録、呼び鈴の台帳化、製品レシピと onboard の実装計画 |
 | [製品ごとの Auth0 アプリ作成をなくす](plans/auth0-dcr.md) | DCR で製品が Auth0 にアプリを自分で作り、HAB の承認待ちを関所にする設計と計画 |
+| [小さいファイルをエージェント間で送る](plans/file-parts.md) | ADR-041 の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と実機確認 |
 | [セキュリティ](hab-security.md) | 認証、権限、秘密、公開境界 |
 
 ## 接続と運用
