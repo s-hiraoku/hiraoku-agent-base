@@ -6,6 +6,7 @@ import type { DeliveryFactory, DeliveryDependencies } from "./server.ts";
 import { MessagingError } from "../messaging/delivery-service.ts";
 import { SqliteDelivery } from "../delivery/sqlite-delivery.ts";
 import { HabDeliveryService } from "./hab-delivery-service.ts";
+import { HOST_FILE_LIMITS } from "../messaging/contract.ts";
 
 const positive = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$(?![\s\S])/);
@@ -65,6 +66,16 @@ export const deliverySchema = z.strictObject({
     .optional(),
 });
 export type DeliveryConfig = z.infer<typeof deliverySchema>;
+/** The host config's `files` section (ADR-041). Recipients not listed refuse files. */
+export const filesSchema = z.strictObject({
+  accept: z.array(id).max(256),
+});
+export type FilesConfig = z.infer<typeof filesSchema>;
+/** ADR-041: unread files per recipient, and all stored file content. */
+const FILE_QUOTAS = {
+  max_unread_bytes_per_recipient: 16 * 1024 * 1024,
+  max_total_bytes: 256 * 1024 * 1024,
+};
 /** The retired JetStream journal. Its messages are not migrated, so it must be drained and removed first. */
 export const LEGACY_JETSTREAM_JOURNAL = "jetstream-journal.sqlite";
 function read(path: string) {
@@ -75,8 +86,10 @@ function read(path: string) {
 export function createSqliteDelivery(
   config: DeliveryConfig,
   fingerprintKey: Uint8Array,
+  filesConfig?: FilesConfig,
 ): DeliveryFactory {
   const policy = deliverySchema.parse(config);
+  const files = filesConfig && filesSchema.parse(filesConfig);
   const maintenance = policy.maintenance ?? {
     interval_ms: 60_000,
     max_records_per_cycle: 100,
@@ -119,7 +132,10 @@ export function createSqliteDelivery(
       ...policy.queue,
       fingerprint_key: key,
       path: dependencies.privateFile("delivery.sqlite"),
-      limits: dependencies.limits,
+      limits: files
+        ? { ...dependencies.limits, files: HOST_FILE_LIMITS }
+        : dependencies.limits,
+      ...(files ? { files: { ...FILE_QUOTAS, accept: files.accept } } : {}),
       authorization: {
         authorize: (context, operation) =>
           context === maintenanceContext && operation === "maintenance"

@@ -28,6 +28,7 @@ const PUBLIC_CODES = [
   "reply_target_not_found",
   "reply_target_expired",
   "text_too_long",
+  "files_not_accepted",
 ];
 
 const NOT_PUBLIC = [

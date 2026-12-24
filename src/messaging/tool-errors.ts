@@ -13,6 +13,8 @@ const publicToolErrors: Readonly<Record<string, string>> = Object.freeze({
   unsupported_version: "Only message contract version 1 is supported.",
   capacity_exceeded:
     "The message or the queue is over its size limit. Send a shorter text or try again later.",
+  files_not_accepted:
+    "This recipient does not accept files. Nothing was sent. Send the message without files.",
   idempotency_conflict:
     "This message_id was already used for a different message. Do not reuse message IDs.",
   invalid_reference:
