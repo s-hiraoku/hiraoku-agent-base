@@ -166,6 +166,22 @@
             <time id="traffic-observed"></time>
           </div>
           <ol id="traffic-buckets" class="traffic-buckets"></ol>
+          <h3>宛先ごとの受付件数</h3>
+          <ul id="traffic-recipients" class="traffic-recipients"></ul>
+          <h3>ACK までの時間</h3>
+          <p class="traffic-note">
+            ACK は受け取りの記録で、作業の完了ではありません。
+          </p>
+          <dl class="traffic-ack">
+            <dt>中央値</dt>
+            <dd id="traffic-ack-median"></dd>
+            <dt>最大値</dt>
+            <dd id="traffic-ack-max"></dd>
+            <dt>計算に使った件数</dt>
+            <dd id="traffic-ack-measured"></dd>
+            <dt>ACK がまだない件数</dt>
+            <dd id="traffic-ack-unacked"></dd>
+          </dl>
         </div>
       </section>
     </main>

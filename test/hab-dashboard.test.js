@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { get, request as nodeRequest } from "node:http";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -358,6 +364,119 @@ test("traffic counts accepted messages in 24 UTC hours, once each in any state",
   assert.deepEqual(counts(), expected);
 });
 
+test("traffic groups recipients by current address and times only ACKed messages", async (t) => {
+  const f = await fixture(t);
+  const host = await startHost(f.configPath);
+  t.after(() => host.close());
+  f.config.port = Number(new URL(host.url).port);
+  f.write("service.local.json", f.config);
+  const now = Date.now();
+  const secret = "synthetic-local-credential".repeat(3);
+  const connectionId = "traffic-test-connection-id";
+  f.write("credentials.local.json", {
+    version: 1,
+    credentials: [
+      {
+        sha256: createHash("sha256").update(secret).digest("hex"),
+        principal: {
+          issuer: "urn:synthetic:local",
+          audience: host.url,
+          subject: "synthetic-traffic-subject",
+          client_id: "synthetic-traffic-client",
+          connection_id: connectionId,
+        },
+        issued_at: new Date(now - 1000).toISOString(),
+        expires_at: new Date(now + 600000).toISOString(),
+      },
+    ],
+  });
+  const address = "reader@demo.hab";
+  hostAdminConnect(f.configPath, { address, connection_id: connectionId });
+  const registry = new DatabaseSync(
+    join(f.config.directory, "registry.sqlite"),
+    { readOnly: true },
+  );
+  const { agent_id } = registry
+    .prepare("SELECT agent_id FROM hab_agents WHERE address=?")
+    .get(address);
+  registry.close();
+  await host.close();
+  // The host keyed its empty store; the synthetic service below needs its own.
+  rmSync(join(f.config.directory, "delivery.sqlite"), { force: true });
+
+  const delivery = await authorizedDelivery(t, {
+    authorization: anyAgent,
+    limits,
+    directory: f.config.directory,
+  });
+  const raw = new DatabaseSync(delivery.options.path);
+  t.after(() => raw.close());
+  let index = 0;
+  const accept = (recipient, age, ackAfter = null) => {
+    const input = {
+      ...message((++index).toString(16).padStart(32, "0")),
+      recipient_id: recipient,
+    };
+    delivery.service.submit("private-sender", input);
+    raw
+      .prepare(
+        "UPDATE delivery_messages SET accepted_at=?,acked_at=?,state=? WHERE message_id=?",
+      )
+      .run(
+        now - age,
+        ackAfter === null ? null : now - age + ackAfter,
+        ackAfter === null ? "pending" : "acked",
+        input.message_id,
+      );
+    return input;
+  };
+
+  const none = dashboardTraffic(f.configPath, now);
+  assert.deepEqual(none.recipients, []);
+  assert.deepEqual(none.ack, {
+    median_ms: null,
+    max_ms: null,
+    measured: 0,
+    unacked: 0,
+  });
+
+  // Older than the window, so neither counted nor timed.
+  accept(agent_id, 25 * HOUR, 20 * HOUR);
+  accept(agent_id, 3 * HOUR, 1000);
+  accept(agent_id, 2 * HOUR, 2000);
+  accept("unregistered-one", HOUR, 4000);
+  accept("unregistered-two", HOUR, 9000);
+  const resent = accept(agent_id, 0);
+
+  const before = dashboardTraffic(f.configPath, now);
+  assert.deepEqual(before.recipients, [
+    { address, accepted: 3 },
+    { address: null, accepted: 2 },
+  ]);
+  assert.deepEqual(before.ack, {
+    median_ms: 3000,
+    max_ms: 9000,
+    measured: 4,
+    unacked: 1,
+  });
+  delivery.service.submit("private-sender", resent);
+  assert.deepEqual(dashboardTraffic(f.configPath, now), before);
+
+  const json = JSON.stringify(before);
+  for (const value of [
+    agent_id,
+    "unregistered-one",
+    "private-sender",
+    resent.message_id,
+    resent.body.parts[0].text,
+    secret,
+    connectionId,
+    "synthetic-traffic-subject",
+    "synthetic-traffic-client",
+  ])
+    assert.ok(!json.includes(value));
+});
+
 test("traffic route is guarded, redacted and fails on an unreadable store", async (t) => {
   const f = await fixture(t);
   const delivery = await authorizedDelivery(t, {
@@ -391,7 +510,14 @@ test("traffic route is guarded, redacted and fails on an unreadable store", asyn
   assert.equal(response.status, 200);
   const json = await response.text();
   const body = JSON.parse(json);
-  assert.deepEqual(Object.keys(body), ["observed_at", "buckets"]);
+  assert.deepEqual(Object.keys(body), [
+    "observed_at",
+    "buckets",
+    "recipients",
+    "ack",
+  ]);
+  // The recipient is not registered, so its ID is never shown.
+  assert.deepEqual(body.recipients, [{ address: null, accepted: 1 }]);
   assert.equal(body.buckets.length, 24);
   for (const bucket of body.buckets)
     assert.deepEqual(Object.keys(bucket), ["start", "accepted"]);
@@ -468,6 +594,8 @@ test("dashboard page shows a failed traffic read instead of zero counts", async 
   await runInContext("refreshAddresses()", context);
   assert.equal(byId("traffic-total").textContent, "合計 3 件");
   assert.equal(byId("traffic-result").hidden, false);
+  assert.equal(byId("traffic-ack-median").textContent, "まだありません");
+  assert.equal(byId("traffic-ack-max").textContent, "まだありません");
 
   failing = true;
   await runInContext("refreshAddresses()", context);

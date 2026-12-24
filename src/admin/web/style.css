@@ -328,6 +328,33 @@ tbody tr:hover {
   text-align: right;
 }
 
+#traffic-result h3 {
+  margin: 16px 0 4px;
+}
+.traffic-recipients {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.traffic-recipients li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.traffic-ack {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 16px;
+  margin: 0;
+}
+.traffic-ack dt {
+  color: var(--muted);
+}
+.traffic-ack dd {
+  margin: 0;
+}
+
 .address-actions {
   display: flex;
   align-items: center;
