@@ -91,10 +91,10 @@ HAB参加台帳には承認、状態、権限、所属と認証bindingを保存�
 
 Registryの管理portは`createGroup / createBoundGroup / createBoundGroupVerified / bindGroup / bindGroupVerified / addGroupMember / setGroupAccess / revokeGroupBinding / inspectGroupBinding`。いずれも別管理権限・要求idempotency・epochを検証し、配送MCPからは公開しない。`selectAddress`は不透明な選択contextを作るだけで、`withAuthorization`が認証・所属を共有write guard内で検証する。`groupAuthorizations`は管理者用のbounded読取りで、認証グループと選択名義を分けた認可記録を返す。配送receiptやBot本人性の証明ではない。認可記録は`max_audit_records`件を上限とする保持期間で、上限に達すると古いものから同じtransaction内で削除し、最新の記録を残す（通常のpollで上限に達して全配送が拒否される状態にしない）。同じエージェントが同じ読取り操作（`poll`・`status`）を続けたときは1件にまとめ、その`at`を最後に使った時刻へ更新する（2026-11-15追記：受信通知の15秒ごとのpollで、ほかの記録が1時間足らずで押し出されていたため）。`submit`などは毎回1件残す。記録の書込み自体に失敗した場合は配送を開始しない。長期保管が必要なら上限に達する前に`groupAuthorizations`で読み出す。
 
-グループschema自身は`hab_auth_group_meta` version 1で管理し、`migrate()`がRegistry本体をversion 1から2へ上げる。旧runtimeがグループ制約を無視してDBを開くことを防ぐ。version 2から1への書換えによるrollbackは禁止し、移行前backupを停止状態で復元する。1対1 bindingの移行では、アドレスごとに新しいグループを作り、そのアドレスだけを所属させる。グループは全操作を許可し、アドレスは自分の権限を保つので、実効権限（両者の積）は移行前と変わらない。旧bindingの行は失効済みの履歴として残る。移行前のhostで作られたbindingが残るRegistryには、管理CLIが`registry_upgrade_pending`で応じ、hostを一度起動して移行するまで操作しない。グループ数と所属数は`max_agents`、binding数は`max_bindings`で制限する。予約済みfingerprintを別主体へ再利用しない。既存DBのbackup／restoreへ追加tableを含める検証は別途必要。
+グループschema自身は`hab_auth_group_meta` version 1で管理し、`migrate()`がRegistry本体をversion 1から2へ上げる。旧runtimeがグループ制約を無視してDBを開くことを防ぐ。version 2から1への書換えによるrollbackは禁止し、移行前backupを停止状態で復元する。1対1 bindingの移行では、アドレスごとに新しいグループを作り、そのアドレスだけを所属させる。グループは全操作を許可し、アドレスは自分の権限を保つので、実効権限（両者の積）は移行前と変わらない。旧bindingの行は失効済みの履歴として残る。移行前のhostで作られたbindingが残るRegistryには、管理CLIが`registry_upgrade_pending`で応じ、hostを一度起動して移行するまで操作しない。グループ数と所属数は`max_agents`、binding数は`max_bindings`で制限する。予約済みfingerprintを別主体へ再利用しない。停止したhostのbackupからの復元は、`test/hab-backup.test.js`が合成データで確かめる。Registryがversion 2の場合と、改名を有効にしたversion 3の場合に、接続と失効、`agent_id`、既読の状態が残る。どの接続も1アドレスだけのグループなので、複数アドレスが所属するグループの復元は確かめていない。
 
 `node --test test/hab-auth-groups.test.js test/hab-registry.test.js test/hab-authorization.test.js`で、一時DB・合成主体による共有名義、外部拒否、停止・失効、再起動、idempotency、監査失敗と、1対1 bindingからの移行を確認する。実OAuth更新の試験ではない。
 
 `node --test test/hab-address-selection.test.js test/host-service.test.js`では、全5操作の名義選択・グループ外拒否・期待ID不一致の配送前拒否、writer受付、ネイティブHTTPによる永続送信・返信・保存後ACK、受付応答消失後のRegistry／listener再起動と同じ名義での復旧、グループschemaを作る全拒否起動を確認する。これは合成認証による試験であり、実Codex／Hermes等との往復を証明しない。
 
-残作業はグループschemaのbackup／restoreと監査保守、実製品での受入れ、常用token更新。既存サービス・本番DB・認証grant・公開経路は変更していない。
+残作業は複数アドレスが所属するグループの復元の確認、実製品での受入れ、常用token更新。既存サービス・本番DB・認証grant・公開経路は変更していない。

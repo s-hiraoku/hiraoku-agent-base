@@ -192,10 +192,10 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/configured-host.md",
-      "sha256": "045e2b265b9a6e022bb4e47aa04f1f81e1e8f3cbfcbdf07608abb057730cb04d",
+      "sha256": "1c3c7b9d2df905f2a28ac77bee70a29b53551cb79cf719b4740cd8741e522dba",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Shipped host and operator CLI recipe over the SQLite delivery store: fixed redacted refusal codes including retired-config, legacy JetStream journal and broker/pump sections, unrecognized limits.* keys, out-of-range registry limits, idempotent connect, credential/binding status, disconnect and group stop. ADR-024 (2026-11-17): admin-status inboxes with unread_waiting and doorbell_lapsed. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-21 (#252/#253): admin-session notes a provisional session follows a rename and is corrected at start; exact address lookup. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change.",
+      "summary": "Shipped host and operator CLI recipe over the SQLite delivery store: fixed redacted refusal codes including retired-config, legacy JetStream journal and broker/pump sections, unrecognized limits.* keys, out-of-range registry limits, idempotent connect, credential/binding status, disconnect and group stop. ADR-024 (2026-11-17): admin-status inboxes with unread_waiting and doorbell_lapsed. 2026-11-18 maintain-verification-skill pass (PR #231): every feature reread from source and driven live; corrected drift only, no behavior change. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-21 (#252/#253): admin-session notes a provisional session follows a rename and is corrected at start; exact address lookup. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-12-24: #355: the restore of Registry v2/v3 is tested (test/hab-backup.test.js, #350) except for a group with several addresses, which stays open; configured-host adds GET /api/traffic to the dashboard check. HAB-A06, A07 and A16 keep their meaning; only the cited passages' remaining-work sentences changed.",
       "read_scope": "full",
       "maintenance": "TypeScript tools migration: reviewed command-path-only edits against the typed implementations and compatibility aliases. Configuration, native trial approval, synthetic enrollment and feature scope retain their prior meaning."
     },
@@ -299,10 +299,10 @@
     },
     {
       "path": "docs/auth-groups.md",
-      "sha256": "ce01113aa1e0cd49f9006e27b636f3924bfa5ffbf9396678262679963d8556c2",
+      "sha256": "da7127a06db6b7b99af5d154a2f253cf66775177cbc47a3979116436ceebbf56",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Adopted group trust boundary separates verified shared authentication from immutable per-address delivery identities/inboxes. Every connection authenticates through a group, and migrate() moves earlier direct 1:1 bindings into single-member groups; all five tools enforce own-side selection, expected ID, current membership/grants/stop under write guard while cross-group destination delivery remains allowed. Within-group credential holders can use sibling names/mailboxes and this is disclosed. Fixed outbox/inbox/ACK identities, bounded redacted provenance, separate admin operations and client-owned refresh are required; live refresh remains limited. Reviewed PR #216: repeated poll/status by the same agent coalesces into the latest operation record with refreshed at; submit remains per-call. Separate management authority, write guard and fail-closed audit writes remain unchanged."
+      "summary": "Adopted group trust boundary separates verified shared authentication from immutable per-address delivery identities/inboxes. Every connection authenticates through a group, and migrate() moves earlier direct 1:1 bindings into single-member groups; all five tools enforce own-side selection, expected ID, current membership/grants/stop under write guard while cross-group destination delivery remains allowed. Within-group credential holders can use sibling names/mailboxes and this is disclosed. Fixed outbox/inbox/ACK identities, bounded redacted provenance, separate admin operations and client-owned refresh are required; live refresh remains limited. Reviewed PR #216: repeated poll/status by the same agent coalesces into the latest operation record with refreshed at; submit remains per-call. Separate management authority, write guard and fail-closed audit writes remain unchanged. 2026-12-24: #355: the restore of Registry v2/v3 is tested (test/hab-backup.test.js, #350) except for a group with several addresses, which stays open; configured-host adds GET /api/traffic to the dashboard check. HAB-A06, A07 and A16 keep their meaning; only the cited passages' remaining-work sentences changed."
     },
     {
       "path": "docs/common-mcp-connection.md",
@@ -2207,13 +2207,13 @@
           "path": "docs/auth-groups.md",
           "start": 92,
           "end": 94,
-          "excerpt_sha256": "c7201067baa3fa7404aca265a5972bd9cb48936ca2ec862f12adb84d8b115511"
+          "excerpt_sha256": "a7f5f326bb4fda1a9bd11db42582f7437e71f447288348c3357d4098910a4fc5"
         },
         {
           "path": "docs/auth-groups.md",
           "start": 92,
           "end": 94,
-          "excerpt_sha256": "c7201067baa3fa7404aca265a5972bd9cb48936ca2ec862f12adb84d8b115511"
+          "excerpt_sha256": "a7f5f326bb4fda1a9bd11db42582f7437e71f447288348c3357d4098910a4fc5"
         },
         {
           "path": "src/hab/README.md",
@@ -2245,7 +2245,7 @@
           "path": "docs/auth-groups.md",
           "start": 94,
           "end": 94,
-          "excerpt_sha256": "d5ddfacc6ee945597d0d5d8d0ce47a480e700fed408790b51516f179af10eeee"
+          "excerpt_sha256": "436b31159d2db908c5334d9ce99d0f3b288903244133648bab44438d9437c752"
         },
         {
           "path": "docs/host-service.md",
@@ -2549,13 +2549,13 @@
           "path": "docs/auth-groups.md",
           "start": 96,
           "end": 100,
-          "excerpt_sha256": "f02c7c8e9d78e23ab9dabe67a397d084b4332a7706fc12ef1cbd3cc364b98d4f"
+          "excerpt_sha256": "e2a00ec141dcf3b3918ca77b40db4ab43dee605b25106ab72251ac79ac984cd6"
         },
         {
           "path": "docs/auth-groups.md",
           "start": 96,
           "end": 100,
-          "excerpt_sha256": "f02c7c8e9d78e23ab9dabe67a397d084b4332a7706fc12ef1cbd3cc364b98d4f"
+          "excerpt_sha256": "e2a00ec141dcf3b3918ca77b40db4ab43dee605b25106ab72251ac79ac984cd6"
         },
         {
           "path": "docs/operations/persistent-mcp-auth.md",
