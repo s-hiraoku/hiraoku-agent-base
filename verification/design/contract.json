@@ -1048,10 +1048,10 @@
     },
     {
       "path": "docs/README.md",
-      "sha256": "0313ded748009dfa4a3c3256ade376b6b1a67a08f80bf67a746e2da65a72dbce",
+      "sha256": "56c0127b6809350f10680c3af44cc912b679697d316790f8791f086ed24d07a7",
       "role": "context",
       "review": "reviewed",
-      "summary": "Documentation index by purpose, including the agent connection and receive implementation plan, the Auth0 DCR plan, and the samwise gardening runbook. 2026-12-24: ADR-041（小さいファイルの送信）と実装計画への案内を追加した",
+      "summary": "Documentation index by purpose, including the agent connection and receive implementation plan, the Auth0 DCR plan, and the samwise gardening runbook. 2026-12-24: ADR-041（小さいファイルの送信）と実装計画への案内を追加した 2026-12-24: #356: 実際のエージェントを使う接続試験の手順書への案内を文書一覧に追加した",
       "read_scope": "full"
     },
     {
@@ -1355,6 +1355,14 @@
       "role": "context",
       "review": "reviewed",
       "summary": "ADR-041の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と、実機で確かめることを書く。コードは未変更。 2026-12-24: file-parts計画のhab_file入力にsender_idを追加し、同じmessage_idの2送り手の確認項目を追加",
+      "read_scope": "full"
+    },
+    {
+      "path": "docs/operations/native-trial.md",
+      "sha256": "eaa08e3ebb85b1b2fe7c1163da2a977e4674682314ab85f45201de72db19efa2",
+      "role": "context",
+      "review": "reviewed",
+      "summary": "実際のエージェントを使う有限の接続試験の手順書（起動前、実行中、終了時、4 欄の試験票、合成の記入例、結果不明と拒否の扱い）。実機で確認した結果は含まない。",
       "read_scope": "full"
     }
   ],
