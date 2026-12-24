@@ -19,11 +19,16 @@ import { createSqliteDelivery } from "../src/host/delivery.ts";
 import { LocalBearerAuthority } from "../src/host/local-auth.ts";
 import { startHostServer } from "../src/host/server.ts";
 import { startHost } from "../src/host/start.ts";
+import {
+  HOST_FILE_LIMITS,
+  parseSubmission,
+} from "../src/messaging/contract.ts";
 import { fixture } from "./host-service-fixtures.js";
-import { message } from "./mcp-http-fixtures.js";
+import { limits, message } from "./mcp-http-fixtures.js";
 
 // The host config's `files` section (ADR-041).
-const MINIMUM_HTTP_BYTES = Math.ceil((2 * 1024 * 1024) / 3) * 4 + 32768;
+// Four 256 KiB text files of control characters, six bytes each in JSON, plus the envelope.
+const MINIMUM_HTTP_BYTES = 4 * 256 * 1024 * 6 + 32768;
 const tokens = { a: "a".repeat(64), b: "b".repeat(64), c: "c".repeat(64) };
 
 async function setup(t) {
@@ -221,6 +226,23 @@ test("`files` needs HTTP limits that hold a full message", async (t) => {
   f.config.http.max_request_bytes = 65536;
   f.save();
   assert.equal(readHostConfig(f.configPath).config.files, undefined);
+});
+
+test("the minimum HTTP limit holds the largest escaped text files", () => {
+  const text = "\u0001".repeat(HOST_FILE_LIMITS.text_file_bytes);
+  const full = {
+    ...file,
+    size: text.length,
+    sha256: createHash("sha256").update(text).digest("hex"),
+    content: { text },
+  };
+  const submission = parseSubmission(
+    next("recipient", Array(HOST_FILE_LIMITS.count).fill(full)),
+    { ...limits, files: HOST_FILE_LIMITS },
+  );
+  const size = Buffer.byteLength(JSON.stringify(submission));
+  assert.ok(size > HOST_FILE_LIMITS.count * text.length * 6);
+  assert.ok(size <= MINIMUM_HTTP_BYTES);
 });
 
 test("backup and restore keep the `files` section", async (t) => {

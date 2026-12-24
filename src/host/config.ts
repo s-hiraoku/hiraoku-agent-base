@@ -124,11 +124,18 @@ const hostSchema = z.strictObject({
     max_wait_ms: z.number().int().min(0).max(60000).default(25000),
   }),
 });
-/** With `files`, one HTTP body must hold the files of a full message in base64, plus its envelope. */
+/**
+ * With `files`, one HTTP body must hold the files of a full message as serialized, plus its
+ * envelope. JSON writes a control character in six bytes, so text files can outgrow base64.
+ */
 const schema = hostSchema.superRefine(({ files, limits, http }, context) => {
   if (!files) return;
+  const { count, text_file_bytes, total_bytes } = HOST_FILE_LIMITS;
   const needed =
-    Math.ceil(HOST_FILE_LIMITS.total_bytes / 3) * 4 + limits.envelope_bytes;
+    Math.max(
+      Math.min(count * text_file_bytes, total_bytes) * 6,
+      Math.ceil(total_bytes / 3) * 4,
+    ) + limits.envelope_bytes;
   for (const key of ["max_request_bytes", "max_response_bytes"] as const)
     if (http[key] < needed)
       context.addIssue({

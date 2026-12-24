@@ -1351,10 +1351,10 @@
     },
     {
       "path": "docs/plans/file-parts.md",
-      "sha256": "39babea263aea64eed03ea8fe0c6ac9be5d6a700c24f8bc6552e4494755a6e77",
+      "sha256": "5725af92aaddaa1ec9e0a749b8b069e45d23a2591f0fbc2f100ccb335831f010",
       "role": "context",
       "review": "reviewed",
-      "summary": "ADR-041の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と、実機で確かめることを書く。コードは未変更。 2026-12-24: file-parts計画のhab_file入力にsender_idを追加し、同じmessage_idの2送り手の確認項目を追加",
+      "summary": "ADR-041の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と、実機で確かめることを書く。コードは未変更。 2026-12-24: file-parts計画のhab_file入力にsender_idを追加し、同じmessage_idの2送り手の確認項目を追加 2026-12-24: file-parts の計画に、制御文字の JSON エスケープを含む HTTP 上限の下限を追記",
       "read_scope": "full"
     },
     {
