@@ -25,6 +25,7 @@ import type {
   ContractLimits,
   Submission,
   AckRequest,
+  FilePart,
 } from "../messaging/contract.ts";
 import {
   agentCapacityPolicy,
@@ -55,6 +56,17 @@ export interface SqliteDeliveryOptions extends DeliveryQueueOptions {
   fingerprint_key: Uint8Array;
   limits: ContractLimits;
   authorization: Authorization;
+  /**
+   * Stores file parts (ADR-041). Without it new files are refused, and a new or version 1
+   * store stays at version 1.
+   */
+  files?: FileStorageOptions;
+}
+/** Byte quotas of stored files, counted apart from the body quotas. */
+export interface FileStorageOptions {
+  max_unread_bytes_per_recipient: number;
+  /** All stored content, including files of read messages not yet released. */
+  max_total_bytes: number;
 }
 /** One reply to a sent message, as hab_status shows it (no body). */
 export interface ReplySummary {
@@ -88,6 +100,8 @@ interface Row {
   retain_until: number | null;
 }
 const VERSION = 1;
+/** A version 1 store plus delivery_files. */
+const FILES_VERSION = 2;
 const LIVE = "('pending','leased','quarantined')";
 const schema = `
 CREATE TABLE IF NOT EXISTS delivery_meta(version INTEGER NOT NULL, key_check TEXT NOT NULL);
@@ -116,6 +130,28 @@ const TABLES = [
   "delivery_meta",
   "delivery_poll_turns",
 ];
+// The triggers tie content to the body: every statement that releases or deletes a message
+// releases its files with it, whether or not this process was opened with `files`.
+const filesSchema = `
+CREATE TABLE delivery_files(
+ sender_id TEXT NOT NULL,message_id TEXT NOT NULL,position INTEGER NOT NULL,
+ name TEXT,media_type TEXT,size INTEGER NOT NULL,sha256 TEXT NOT NULL,content BLOB,
+ PRIMARY KEY(sender_id,message_id,position));
+CREATE TRIGGER delivery_files_release AFTER UPDATE OF body ON delivery_messages WHEN NEW.body IS NULL AND OLD.body IS NOT NULL BEGIN
+ UPDATE delivery_files SET name=NULL,media_type=NULL,content=NULL WHERE sender_id=OLD.sender_id AND message_id=OLD.message_id;
+END;
+CREATE TRIGGER delivery_files_purge AFTER DELETE ON delivery_messages BEGIN
+ DELETE FROM delivery_files WHERE sender_id=OLD.sender_id AND message_id=OLD.message_id;
+END;
+`;
+const FILES_TABLES = [...TABLES, "delivery_files"].sort();
+/** Accepted files are read back whatever the host's file limits are now. */
+const STORED_FILE_LIMITS = {
+  text_file_bytes: Number.MAX_SAFE_INTEGER,
+  binary_file_bytes: Number.MAX_SAFE_INTEGER,
+  count: Number.MAX_SAFE_INTEGER,
+  total_bytes: Number.MAX_SAFE_INTEGER,
+};
 const id = (value: unknown): value is string =>
   typeof value === "string" &&
   /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(value);
@@ -128,8 +164,8 @@ const id = (value: unknown): value is string =>
  * retention before collection.
  */
 type ResolvedOptions = Required<
-  Omit<SqliteDeliveryOptions, "agent_capacity" | "path">
-> & { agent_capacity?: AgentCapacityPolicy };
+  Omit<SqliteDeliveryOptions, "agent_capacity" | "path" | "files">
+> & { agent_capacity?: AgentCapacityPolicy; files?: FileStorageOptions };
 
 /**
  * Upper estimate of one inbox message's share of an MCP tool response: the text appears
@@ -185,6 +221,14 @@ export class SqliteDelivery {
       !input.authorization
     )
       throw new MessagingError("invalid_store_options");
+    const files = input.files && { ...input.files };
+    if (
+      files &&
+      [files.max_unread_bytes_per_recipient, files.max_total_bytes].some(
+        (value) => !Number.isSafeInteger(value) || value < 1,
+      )
+    )
+      throw new MessagingError("invalid_store_options");
     if (typeof input.path !== "string" || input.path === ":memory:")
       throw new MessagingError("durable_journal_required");
     const options = {
@@ -206,6 +250,7 @@ export class SqliteDelivery {
       fingerprint_key: Uint8Array.from(input.fingerprint_key),
       limits,
       authorization: input.authorization,
+      files,
     };
     const fd = openSync(
       input.path,
@@ -234,41 +279,59 @@ export class SqliteDelivery {
   }
   #migrate() {
     const check = this.#hash("key", "hab-delivery-v1");
+    /** The version of the existing store, or 0 for an empty file. */
     const inspect = () => {
-      const tables = this.#db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-        )
-        .all()
-        .map((row) => String(row.name))
-        .sort();
-      if (!tables.length) return false;
-      if (JSON.stringify(tables) !== JSON.stringify(TABLES))
+      const tables = JSON.stringify(
+        this.#db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+          )
+          .all()
+          .map((row) => String(row.name))
+          .sort(),
+      );
+      if (tables === "[]") return 0;
+      const version =
+        tables === JSON.stringify(TABLES)
+          ? VERSION
+          : tables === JSON.stringify(FILES_TABLES)
+            ? FILES_VERSION
+            : undefined;
+      if (version === undefined)
         throw new MessagingError("unknown_journal_schema");
       const meta = this.#db.prepare("SELECT * FROM delivery_meta").all();
       if (
         meta.length !== 1 ||
         meta[0].key_check !== check ||
-        Number(meta[0].version) !== VERSION
+        Number(meta[0].version) !== version
       )
         throw new MessagingError("journal_key_or_version_mismatch");
-      return true;
+      return version;
     };
     inspect();
     this.#db.exec(
       "PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON",
     );
     this.#tx(() => {
-      if (inspect()) return;
-      this.#db.exec(schema);
-      this.#db
-        .prepare(
-          "INSERT INTO delivery_maintenance_totals(id,last_at,expired,purged) VALUES(1,0,0,0)",
-        )
-        .run();
-      this.#db
-        .prepare("INSERT INTO delivery_meta VALUES(?,?)")
-        .run(VERSION, check);
+      let version = inspect();
+      if (!version) {
+        this.#db.exec(schema);
+        this.#db
+          .prepare(
+            "INSERT INTO delivery_maintenance_totals(id,last_at,expired,purged) VALUES(1,0,0,0)",
+          )
+          .run();
+        this.#db
+          .prepare("INSERT INTO delivery_meta VALUES(?,?)")
+          .run(VERSION, check);
+        version = VERSION;
+      }
+      if (version === VERSION && this.#options.files) {
+        this.#db.exec(filesSchema);
+        this.#db
+          .prepare("UPDATE delivery_meta SET version=?")
+          .run(FILES_VERSION);
+      }
     });
   }
   #tx<T>(action: () => T): T {
@@ -387,7 +450,9 @@ export class SqliteDelivery {
         Object.keys(envelope).sort().join(",") !== "message,sender_id"
       )
         throw new MessagingError("journal_integrity_failed");
-      const message = parseSubmission(envelope.message, this.#options.limits);
+      this.#restoreFiles(row, envelope.message);
+      const limits = { ...this.#options.limits, files: STORED_FILE_LIMITS };
+      const message = parseSubmission(envelope.message, limits);
       if (
         message.message_id !== row.message_id ||
         message.recipient_id !== row.recipient_id ||
@@ -396,7 +461,7 @@ export class SqliteDelivery {
         row.fingerprint !==
           this.#hash(
             "submission",
-            comparisonMaterial(row.sender_id, message, this.#options.limits),
+            comparisonMaterial(row.sender_id, message, limits),
           )
       )
         throw new MessagingError("journal_integrity_failed");
@@ -404,6 +469,64 @@ export class SqliteDelivery {
     } catch {
       throw new MessagingError("journal_integrity_failed");
     }
+  }
+
+  /** The body keeps each file part, with its content replaced by the content's form. */
+  #splitFiles(message: Submission): {
+    message: unknown;
+    files: (FilePart & { data: Buffer })[];
+  } {
+    const files: (FilePart & { data: Buffer })[] = [];
+    const parts = message.body.parts.map((part) => {
+      if (part.type !== "file") return part;
+      const { content } = part;
+      const data =
+        "text" in content
+          ? Buffer.from(content.text, "utf8")
+          : Buffer.from(content.base64, "base64");
+      files.push({ ...part, data });
+      return { ...part, content: "text" in content ? "text" : "base64" };
+    });
+    return { message: { ...message, body: { parts } }, files };
+  }
+  /** Puts the stored content back into the file parts of a parsed body, in order. */
+  #restoreFiles(
+    row: Row,
+    message: { body: { parts: { type: string; content?: unknown }[] } },
+  ) {
+    const parts = message.body.parts.filter((part) => part.type === "file");
+    if (!parts.length) return;
+    const stored = this.#db
+      .prepare(
+        "SELECT content FROM delivery_files WHERE sender_id=? AND message_id=? ORDER BY position",
+      )
+      .all(row.sender_id, row.message_id);
+    if (stored.length !== parts.length)
+      throw new MessagingError("journal_integrity_failed");
+    parts.forEach((part, position) => {
+      const { content } = stored[position];
+      const form = part.content;
+      if (
+        !(content instanceof Uint8Array) ||
+        (form !== "text" && form !== "base64")
+      )
+        throw new MessagingError("journal_integrity_failed");
+      const encoding = form === "text" ? "utf8" : "base64";
+      part.content = { [form]: Buffer.from(content).toString(encoding) };
+    });
+  }
+  #assertFileCapacity(recipient: string, incoming: number) {
+    const quota = this.#options.files!;
+    const usage = this.#db
+      .prepare(
+        `SELECT coalesce(sum(f.size),0) total,coalesce(sum(CASE WHEN m.recipient_id=? AND m.state IN ${LIVE} THEN f.size ELSE 0 END),0) unread FROM delivery_files f JOIN delivery_messages m USING(sender_id,message_id) WHERE f.content IS NOT NULL`,
+      )
+      .get(recipient)!;
+    if (
+      Number(usage.unread) + incoming > quota.max_unread_bytes_per_recipient ||
+      Number(usage.total) + incoming > quota.max_total_bytes
+    )
+      throw new MessagingError("capacity_exceeded");
   }
 
   admit(context: unknown, input: unknown): Receipt {
@@ -419,7 +542,11 @@ export class SqliteDelivery {
     input: unknown,
     authorization: Authorization,
   ): Receipt {
-    const message = parseSubmission(input, this.#options.limits);
+    // A store without `files` has nowhere to put content, so the contract refuses it.
+    const { files: fileLimits, ...base } = this.#options.limits;
+    const limits =
+      this.#options.files && fileLimits ? this.#options.limits : base;
+    const message = parseSubmission(input, limits);
     const sender = this.#identity(
       context,
       "submit",
@@ -427,7 +554,7 @@ export class SqliteDelivery {
       message.recipient_id,
       message.kind,
     );
-    const material = comparisonMaterial(sender, message, this.#options.limits);
+    const material = comparisonMaterial(sender, message, limits);
     return this.#tx(() => {
       if (
         this.#identity(
@@ -455,7 +582,11 @@ export class SqliteDelivery {
       )
         throw new MessagingError("clock_skew");
       if (expires <= now) throw new MessagingError("expired_before_acceptance");
-      const body = JSON.stringify({ sender_id: sender, message });
+      const split = this.#splitFiles(message);
+      const body = JSON.stringify({
+        sender_id: sender,
+        message: split.message,
+      });
       const size = Buffer.byteLength(body);
       const usage = this.#db
         .prepare(
@@ -493,6 +624,11 @@ export class SqliteDelivery {
           },
         );
       }
+      if (split.files.length)
+        this.#assertFileCapacity(
+          message.recipient_id,
+          split.files.reduce((sum, file) => sum + file.size, 0),
+        );
       const thread = JSON.stringify([
         [sender, message.recipient_id].sort(),
         message.thread_id,
@@ -527,6 +663,22 @@ export class SqliteDelivery {
           body,
           size,
         );
+      split.files.forEach((file, position) =>
+        this.#db
+          .prepare(
+            "INSERT INTO delivery_files(sender_id,message_id,position,name,media_type,size,sha256,content) VALUES(?,?,?,?,?,?,?,?)",
+          )
+          .run(
+            sender,
+            message.message_id,
+            position,
+            file.name,
+            file.media_type,
+            file.size,
+            file.sha256,
+            file.data,
+          ),
+      );
       this.#audit(sender, message.message_id, now, "accepted");
       return this.#receipt(this.#row(sender, message.message_id)!);
     });
@@ -1028,6 +1180,54 @@ export class SqliteDelivery {
         state: row.state,
         expires_at: new Date(row.expires_at).toISOString(),
       };
+    });
+  }
+  /**
+   * One file of a message addressed to the caller, while its body is still readable
+   * (unread, leased or retained after reading). `position` counts the message's file parts
+   * from 0. Changes no message state.
+   */
+  readFileWithAuthorization(
+    context: unknown,
+    input: { sender_id: string; message_id: string; position: number },
+    authorization: Authorization,
+  ): FilePart {
+    const { sender_id, message_id, position } = input;
+    if (
+      !id(sender_id) ||
+      !id(message_id) ||
+      !Number.isSafeInteger(position) ||
+      position < 0
+    )
+      throw new MessagingError("invalid_request");
+    const recipient = this.#identity(context, "poll", authorization);
+    return this.#tx(() => {
+      if (this.#identity(context, "poll", authorization) !== recipient)
+        throw new MessagingError("forbidden");
+      this.#refresh(Date.now());
+      const row = this.#row(sender_id, message_id);
+      if (
+        !row ||
+        row.recipient_id !== recipient ||
+        row.body === null ||
+        row.state === "quarantined"
+      )
+        throw new MessagingError("not_found");
+      if (
+        this.#identity(
+          context,
+          "poll",
+          authorization,
+          row.sender_id,
+          row.kind,
+        ) !== recipient
+      )
+        throw new MessagingError("forbidden");
+      const file = this.#stored(row)
+        .body.parts.filter((part) => part.type === "file")
+        .at(position);
+      if (!file) throw new MessagingError("not_found");
+      return file;
     });
   }
   /**
