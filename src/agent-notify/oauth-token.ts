@@ -12,6 +12,10 @@
  * agent's screen), so a refresh happens only under a lock file next to it: the holder reads
  * the file again, refreshes only if it is still due, and replaces the file atomically.
  * Waiting processes then read the new token. Tokens are never printed or logged.
+ *
+ * A refresh whose outcome is unknown may already have rotated the refresh token at the issuer.
+ * Such a token is sent only once more (#108). The count is written to the token file before
+ * each request, so it survives a restart and a process that dies mid-request.
  */
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -66,6 +70,8 @@ const storedSchema = z.object({
   /** Epoch seconds. */
   expires_at: z.number().finite().optional(),
   scope: z.string().max(4096).optional(),
+  /** Requests sent with this refresh_token whose outcome is not known. */
+  refresh_unconfirmed: z.number().int().nonnegative().optional(),
 });
 type Stored = z.infer<typeof storedSchema>;
 
@@ -85,6 +91,40 @@ const grantSchema = z.object({
 });
 
 const MAX_RESPONSE_BYTES = 64 * 1024;
+/** The first request with a refresh token, and one retry. */
+const MAX_UNCONFIRMED_REFRESHES = 2;
+
+/**
+ * A token request that failed. `unspent` is true when the request never left this machine or
+ * the issuer answered with an error. Otherwise the outcome is unknown: the issuer may have
+ * acted on the request.
+ */
+class TokenRequestError extends MessagingError {
+  readonly unspent: boolean;
+  constructor(code: string, unspent: boolean, reason?: string) {
+    super(code, reason === undefined ? {} : { reason });
+    this.unspent = unspent;
+  }
+}
+
+/** True only for a failure while resolving or connecting, before any byte was sent. */
+function notSent(error: unknown): boolean {
+  const cause = (error as { cause?: unknown } | null)?.cause;
+  const causes: unknown[] =
+    cause instanceof AggregateError ? cause.errors : [cause];
+  return (
+    causes.length > 0 &&
+    causes.every((each) => {
+      const syscall = (each as { syscall?: unknown } | undefined)?.syscall;
+      return syscall === "getaddrinfo" || syscall === "connect";
+    })
+  );
+}
+
+const loginRequired = () =>
+  new MessagingError("token_login_required", {
+    reason: "refresh_unconfirmed",
+  });
 
 /** Token endpoints are https; plain http only to a loopback address (local tests). */
 export function validTokenUrl(value: string): boolean {
@@ -129,14 +169,19 @@ function readStored(file: string): Stored | undefined {
 /** Writes a new owner-only file beside the old one, then renames it into place. */
 function writeStored(file: string, value: Stored) {
   const temp = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
-  const fd = openSync(
-    temp,
-    constants.O_WRONLY |
-      constants.O_CREAT |
-      constants.O_EXCL |
-      constants.O_NOFOLLOW,
-    0o600,
-  );
+  let fd: number;
+  try {
+    fd = openSync(
+      temp,
+      constants.O_WRONLY |
+        constants.O_CREAT |
+        constants.O_EXCL |
+        constants.O_NOFOLLOW,
+      0o600,
+    );
+  } catch {
+    throw new MessagingError("token_write_failed");
+  }
   try {
     const bytes = Buffer.from(JSON.stringify(value) + "\n", "utf8");
     for (let done = 0; done < bytes.length;)
@@ -221,14 +266,47 @@ export class OAuthTokenFile {
       const current = readStored(this.#o.file);
       if (this.#fresh(current)) return `Bearer ${current.access_token}`;
       if (!current?.refresh_token) return this.#stillValid(current);
+      return this.#refresh(current, current.refresh_token);
+    });
+  }
+
+  /** One refresh request, counted in the file before it is sent. Call under the lock. */
+  async #refresh(current: Stored, refreshToken: string): Promise<string> {
+    const attempt = (current.refresh_unconfirmed ?? 0) + 1;
+    if (attempt > MAX_UNCONFIRMED_REFRESHES) throw loginRequired();
+    // Throws when it cannot be recorded, and then nothing is sent.
+    writeStored(this.#o.file, { ...current, refresh_unconfirmed: attempt });
+    try {
       const grant = await this.#request({
         grant_type: "refresh_token",
-        refresh_token: current.refresh_token,
+        refresh_token: refreshToken,
       });
       // An issuer that does not rotate omits refresh_token: keep the one just used.
-      this.#save(grant, current.refresh_token);
+      this.#save(grant, refreshToken);
       return `Bearer ${grant.access_token}`;
-    });
+    } catch (error) {
+      if (error instanceof TokenRequestError && error.unspent) {
+        this.#uncount(refreshToken);
+        throw error;
+      }
+      if (attempt >= MAX_UNCONFIRMED_REFRESHES) throw loginRequired();
+      throw error;
+    }
+  }
+
+  /** Takes back the count of a request that certainly did not spend the refresh token. */
+  #uncount(refreshToken: string) {
+    try {
+      const stored = readStored(this.#o.file);
+      if (stored?.refresh_token !== refreshToken) return;
+      const { refresh_unconfirmed: count = 0, ...rest } = stored;
+      writeStored(this.#o.file, {
+        ...rest,
+        ...(count > 1 ? { refresh_unconfirmed: count - 1 } : {}),
+      });
+    } catch {
+      // The count stays, which only stops sooner. The request's own failure is reported.
+    }
   }
 
   /** Without a refresh token the access token is used until it expires, then a login is due. */
@@ -270,6 +348,7 @@ export class OAuthTokenFile {
     return { has_refresh_token: grant.refresh_token !== undefined };
   }
 
+  /** Replaces the file, which also clears the count of unconfirmed refreshes. */
   #save(
     grant: z.infer<typeof grantSchema>,
     previousRefresh: string | undefined,
@@ -290,7 +369,7 @@ export class OAuthTokenFile {
       resource: this.#o.resource,
       ...(this.#o.audience ? { audience: this.#o.audience } : {}),
     });
-    let response: Response;
+    let response: Response | undefined;
     let text: string;
     try {
       response = await this.#fetch(this.#o.token_endpoint, {
@@ -304,16 +383,22 @@ export class OAuthTokenFile {
         signal: AbortSignal.timeout(this.#o.timeout_ms),
       });
       text = await response.text();
-    } catch {
-      throw new MessagingError("token_refresh_failed");
+    } catch (error) {
+      // An error status is the issuer's answer, even when its body is lost.
+      throw new TokenRequestError(
+        "token_refresh_failed",
+        response ? response.status >= 400 : notSent(error),
+      );
     }
-    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES)
-      throw new MessagingError("token_refresh_failed");
+    const refused = response.status >= 400;
+    const failed = () =>
+      new TokenRequestError("token_refresh_failed", refused);
+    if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) throw failed();
     let json: unknown;
     try {
       json = JSON.parse(text);
     } catch {
-      throw new MessagingError("token_refresh_failed");
+      throw failed();
     }
     if (!response.ok) {
       const error = (json as { error?: unknown } | null)?.error;
@@ -322,11 +407,11 @@ export class OAuthTokenFile {
         (response.status === 400 || response.status === 401) &&
         (error === "invalid_grant" || error === "unauthorized_client")
       )
-        throw new MessagingError("token_login_required", { reason: error });
-      throw new MessagingError("token_refresh_failed");
+        throw new TokenRequestError("token_login_required", true, error);
+      throw failed();
     }
     const grant = grantSchema.safeParse(json);
-    if (!grant.success) throw new MessagingError("token_refresh_failed");
+    if (!grant.success) throw failed();
     return grant.data;
   }
 

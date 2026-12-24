@@ -117,7 +117,9 @@ npm run hab:notify -- --config notify.json login   # 最初に 1 回だけ。表
 - `login` は認可コード＋PKCE（S256）です。`state` の合わない応答は受け付けません。scope の既定は HAB の 5 scope と `offline_access` で、`scope` で変えられます。Auth0 で `resource` を対応付けていないテナントなら `audience` も指定します。表示するのは開く URL と `{"logged_in":true,"has_refresh_token":…}` だけで、token は出しません。
 - token ファイルは 0600 で、書き換えは同じフォルダの一時ファイルから rename で置き換えます。グループや他人が読めるファイルは `insecure_token_file` で断ります。
 - 期限の `refresh_before_s`（既定 60 秒）前になったら、次の確認で更新します。`run` と、画面から呼ばれる `action`・`decide` が同時に更新しようとしても、`<file>.lock` を持った 1 つだけが更新し、ほかはその結果を読みます。60 秒より古いロックは、死んだプロセスの残りとして消します。
-- 失敗の名前: ファイルがない、または refresh token がなく期限切れ → `token_login_required`。issuer が `invalid_grant` で断った（失効・期限切れ・再利用）→ `token_login_required`（`login` をやり直す）。通信の失敗や 5xx → `token_refresh_failed`（次の確認でやり直す）。ロック待ちが長すぎる → `token_refresh_busy`。どれも `run` では始まりと終わりに 1 回だけ記録します。
+- 失敗の名前: ファイルがない、または refresh token がなく期限切れ → `token_login_required`。issuer が `invalid_grant`・`unauthorized_client` で断った（失効・期限切れ・再利用）→ `token_login_required`（`login` をやり直す）。要求を送っていないと分かる失敗（名前解決の失敗、接続の拒否など）と、そのほかの 4xx・5xx の応答 → `token_refresh_failed`（次の確認でやり直す。何回続いても止めない）。ロック待ちが長すぎる → `token_refresh_busy`。どれも `run` では始まりと終わりに 1 回だけ記録します。
+- 更新できたか分からないとき（時間切れ、途中の切断、本文を受け取れない、成功の応答を読めない、新しい token を保存できない、要求の途中でプロセスが落ちた、そのほか送っていないと判断できない失敗）は、issuer がもう refresh token を回転させたかもしれません。同じ refresh token で、あと 1 回だけ試します（1 回目は `token_refresh_failed`、保存の失敗は `token_write_failed`）。2 回目も分からなければ `token_login_required` を返し、その refresh token は二度と送りません（2026-12-24、運用者の判断、#108）。`login` をやり直すと元に戻ります。
+- 回数は要求を送る前に token ファイルの `refresh_unconfirmed` に書くので、再起動しても、複数のプロセスでも、合わせて 2 回までです。書けなければ送らず、`token_write_failed` です。更新の成功と新しいログインで消えます。この欄のない今の token ファイルは、そのまま読めます。
 
 ### 常駐させる（macOS の launchd）
 
