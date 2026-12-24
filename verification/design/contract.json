@@ -313,10 +313,10 @@
     },
     {
       "path": "docs/connections/agent-setup.md",
-      "sha256": "7e072df2ecafc3071d7b1321a9da425c52387207d5e552641386b7e1abcf7eba",
+      "sha256": "e3e737b73a564071af7233b8633db89265f2f94b10134a9796b8cf4c35fda4e0",
       "role": "context",
       "review": "reviewed",
-      "summary": "How-to for connecting every agent product to HAB: receive/show/act per product with copy-paste prompts for each product's own AI, a 2026-11-20 Mac mini result table (confirmed/unconfirmed), and troubleshooting. Restates ADR-015/021/023 (reply only when the receiver's own settings allow it); adds no requirement. 2026-11-23: Antigravity setup section and recipe (hook via notifier_wake, headless CLI handoff, mcp(hab/*) permission); Gemini app keeps on-request receive. Antigravity setup now uses DCR with a pinned client ID, the app conversation ID, and the antigravity-relay sidecar enabled in the Automations Dashboard."
+      "summary": "How-to for connecting every agent product to HAB: receive/show/act per product with copy-paste prompts for each product's own AI, a 2026-11-20 Mac mini result table (confirmed/unconfirmed), and troubleshooting. Restates ADR-015/021/023 (reply only when the receiver's own settings allow it); adds no requirement. 2026-11-23: Antigravity setup section and recipe (hook via notifier_wake, headless CLI handoff, mcp(hab/*) permission); Gemini app keeps on-request receive. Antigravity setup now uses DCR with a pinned client ID, the app conversation ID, and the antigravity-relay sidecar enabled in the Automations Dashboard. 2026-12-24: agent-setup.md の「うまく動かないときに確かめる」に、認証・ツールの一覧・名義・受信を順に確かめる表を追加（#358）"
     },
     {
       "path": "docs/connections/claude-code-connection.md",
