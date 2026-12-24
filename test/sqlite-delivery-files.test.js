@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
 import {
   chmodSync,
@@ -20,6 +20,7 @@ import {
 } from "../src/host/backup.ts";
 import { startHost } from "../src/host/start.ts";
 import {
+  comparisonMaterial,
   READ_BODY_RETENTION_MS,
   RECORD_RETENTION_MS,
 } from "../src/messaging/contract.ts";
@@ -180,6 +181,28 @@ test("a version 1 store with unread and read mail migrates and both stay readabl
   const attached = next([sized(8)]);
   submit(store, attached);
   assert.equal(read(store, attached).size, 8);
+});
+
+test("file content already inline in a version 1 store stays readable", (t) => {
+  const db = setup(t);
+  let store = db.open({ files: undefined });
+  const input = next();
+  submit(store, input);
+  // Earlier version 1 code kept the whole part, content included, in the body.
+  const inline = { ...input, body: { parts: [file("old.txt", "inline")] } };
+  const fingerprint = createHmac("sha256", new Uint8Array(32).fill(62))
+    .update("submission:" + comparisonMaterial("a", inline, fileLimits))
+    .digest("hex");
+  db.exec(
+    `UPDATE delivery_messages SET body='${JSON.stringify({ sender_id: "a", message: inline })}',fingerprint='${fingerprint}'`,
+  );
+
+  for (const patch of [{ files: undefined }, {}]) {
+    store = db.open(patch);
+    assert.equal(inbox(store, { peek: true })[0].message_id, input.message_id);
+    assert.deepEqual(read(store, input), inline.body.parts[0]);
+  }
+  assert.equal(inbox(store)[0].message_id, input.message_id);
 });
 
 test("a store without `files` stays at version 1 and refuses file parts", (t) => {

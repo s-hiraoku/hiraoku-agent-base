@@ -489,12 +489,17 @@ export class SqliteDelivery {
     });
     return { message: { ...message, body: { parts } }, files };
   }
-  /** Puts the stored content back into the file parts of a parsed body, in order. */
+  /**
+   * Puts the stored content back into the file parts of a parsed body, in order. A version 1
+   * store may hold bodies with the content still inline; those are left as they are.
+   */
   #restoreFiles(
     row: Row,
     message: { body: { parts: { type: string; content?: unknown }[] } },
   ) {
-    const parts = message.body.parts.filter((part) => part.type === "file");
+    const parts = message.body.parts.filter(
+      (part) => part.type === "file" && typeof part.content === "string",
+    );
     if (!parts.length) return;
     const stored = this.#db
       .prepare(
