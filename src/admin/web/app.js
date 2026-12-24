@@ -432,6 +432,8 @@ let mail = null;
 let mailBusy = false;
 let replyTo = null;
 let pingTo = "";
+// The selected recipient that a list update made unselectable.
+let droppedRecipient = "";
 const attempts = new Map();
 const replyDrafts = new Map();
 const openedMessages = new Map();
@@ -455,28 +457,64 @@ function mailButton(text, callback) {
 }
 
 function renderRecipients() {
-  const select = $("mail-to");
   if (!attempts.has("send")) {
+    const select = $("mail-to");
     const selected = select.value;
+    const query = $("mail-to-filter").value.trim().toLowerCase();
+    const self = mail?.address ?? mail?.ping_address;
+    const contacts = addresses.filter((entry) => entry.address !== self);
+    const usable = (address) =>
+      contacts.some(
+        (entry) =>
+          entry.address === address && entry.registry_state === "active",
+      );
+    const kept = usable(selected) ? selected : "";
+    if (selected && !kept) droppedRecipient = selected;
+    if (kept || usable(droppedRecipient)) droppedRecipient = "";
     const prompt = element("option", "宛先を選択");
     prompt.value = "";
-    const contacts = addresses
+    const options = contacts
+      // Filtering alone never removes the current selection.
       .filter(
-        (entry) =>
-          entry.registry_state === "active" &&
-          entry.address !== (mail?.address ?? mail?.ping_address),
+        (entry) => entry.address === kept || entry.address.includes(query),
       )
       .map((entry) => {
-        const option = element("option", entry.address);
+        const active = entry.registry_state === "active";
+        const state = registryLabels[entry.registry_state];
+        const option = element(
+          "option",
+          active ? entry.address : entry.address + "（" + state + "）",
+        );
         option.value = entry.address;
+        option.disabled = !active;
         return option;
       });
-    select.replaceChildren(prompt, ...contacts);
-    select.value = contacts.some((option) => option.value === selected)
-      ? selected
-      : "";
+    select.replaceChildren(prompt, ...options);
+    select.value = kept;
+    renderRecipientStatus(
+      query !== "" &&
+        contacts.length > 0 &&
+        !contacts.some((entry) => entry.address.includes(query)),
+    );
   }
   updateMailControls();
+}
+
+function renderRecipientStatus(noMatch) {
+  const notes = [];
+  if (droppedRecipient) {
+    const entry = addresses.find((item) => item.address === droppedRecipient);
+    const reason = entry
+      ? "登録状態が「" + registryLabels[entry.registry_state] + "」になった"
+      : addresses.length
+        ? "登録一覧からなくなった"
+        : "登録一覧を確認できない";
+    notes.push(
+      droppedRecipient + " は" + reason + "ため、宛先の選択を外しました。",
+    );
+  }
+  if (noMatch) notes.push("条件に一致する宛先はありません。");
+  $("mail-to-status").textContent = notes.join(" ");
 }
 
 function updateMailControls() {
@@ -487,6 +525,7 @@ function updateMailControls() {
   const pingPending = attempts.has(pingKey(pingTo));
   const to = $("mail-to").value;
   $("mail-to").disabled = unavailable || sendPending;
+  $("mail-to-filter").disabled = unavailable || sendPending;
   $("mail-text").readOnly = unavailable || sendPending;
   $("compose-body").hidden = pingOnly;
   $("mail-inbox").hidden = pingOnly;
@@ -743,7 +782,16 @@ function readInbox(readHistory) {
 
 if (operator) {
   $("mail-workspace").hidden = false;
-  $("mail-to").addEventListener("change", updateMailControls);
+  $("mail-to").addEventListener("change", () => {
+    droppedRecipient = "";
+    $("mail-to-status").textContent = "";
+    updateMailControls();
+  });
+  $("mail-to-filter").addEventListener("input", renderRecipients);
+  // Enter in the filter must not submit the send form.
+  $("mail-to-filter").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") event.preventDefault();
+  });
   $("refresh-deliveries").addEventListener("click", refreshMail);
   $("read-inbox").addEventListener("click", () => readInbox());
   $("read-older").addEventListener("click", () => readInbox(olderCursor));

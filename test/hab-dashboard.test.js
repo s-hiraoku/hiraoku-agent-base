@@ -603,3 +603,176 @@ test("dashboard page shows a failed traffic read instead of zero counts", async 
   assert.equal(byId("traffic-buckets").children.length, 0);
   assert.match(byId("traffic-status").textContent, /読み込めませんでした/);
 });
+
+test("recipient picker filters, explains unusable recipients and never sends by itself", async () => {
+  const nodes = new Map();
+  const node = () => ({
+    textContent: "",
+    value: "",
+    hidden: false,
+    disabled: false,
+    children: [],
+    listeners: {},
+    append(...children) {
+      this.children.push(...children);
+    },
+    replaceChildren(...children) {
+      this.children = children;
+    },
+    addEventListener(type, listener) {
+      this.listeners[type] = listener;
+    },
+    querySelectorAll: () => [],
+    setAttribute() {},
+  });
+  const byId = (id) => nodes.get(id) ?? nodes.set(id, node()).get(id);
+  const entry = (address, registry_state = "active") => ({
+    address,
+    registry_state,
+  });
+  let addresses = [
+    entry("me@demo.hab"),
+    entry("alpha@demo.hab"),
+    entry("beta@demo.hab"),
+    entry("halted@demo.hab", "stopped"),
+    entry("new@demo.hab", "waiting_connection"),
+    entry("old@demo.hab", "retired"),
+  ];
+  let listFails = false;
+  const writes = [];
+  const context = createContext({
+    Intl,
+    URLSearchParams,
+    crypto: globalThis.crypto,
+    location: { hash: "" },
+    history: { replaceState() {} },
+    document: {
+      getElementById: byId,
+      querySelector: (selector) => ({
+        content: selector.includes("role") ? "operator" : "a".repeat(43),
+        remove() {},
+      }),
+      createElement: node,
+      createElementNS: node,
+      createDocumentFragment: node,
+    },
+    fetch: async (path, { method }) => {
+      if (method !== "GET") writes.push(path);
+      const ok = !(listFails && path === "/api/diagnostics");
+      const body =
+        path === "/api/diagnostics"
+          ? { addresses }
+          : path === "/api/mail"
+            ? { address: "me@demo.hab", operations: [] }
+            : path === "/api/traffic"
+              ? { observed_at: "2026-03-10T12:34:56.000Z", buckets: [] }
+              : {};
+      return { ok, status: ok ? 200 : 503, json: async () => body };
+    },
+  });
+  runInContext(
+    readFileSync(new URL("../src/admin/web/app.js", import.meta.url), "utf8"),
+    context,
+  );
+  const settle = () => new Promise((resolve) => globalThis.setImmediate(resolve));
+  const refresh = () => runInContext("refreshAddresses()", context);
+  await refresh();
+  await settle();
+
+  const select = byId("mail-to");
+  const filter = byId("mail-to-filter");
+  const status = byId("mail-to-status");
+  const options = () =>
+    select.children
+      .slice(1)
+      .map((option) => [option.textContent, option.disabled]);
+  const type = (value) => {
+    filter.value = value;
+    filter.listeners.input();
+  };
+  const choose = (value) => {
+    select.value = value;
+    select.listeners.change();
+  };
+
+  assert.deepEqual(options(), [
+    ["alpha@demo.hab", false],
+    ["beta@demo.hab", false],
+    ["halted@demo.hab（停止）", true],
+    ["new@demo.hab（接続待ち）", true],
+    ["old@demo.hab（廃止）", true],
+  ]);
+
+  type(" ALP ");
+  assert.deepEqual(options(), [["alpha@demo.hab", false]]);
+  assert.equal(status.textContent, "");
+  type("nobody");
+  assert.deepEqual(options(), []);
+  assert.equal(status.textContent, "条件に一致する宛先はありません。");
+
+  type("");
+  choose("alpha@demo.hab");
+  type("beta");
+  assert.equal(select.value, "alpha@demo.hab");
+  assert.deepEqual(options(), [
+    ["alpha@demo.hab", false],
+    ["beta@demo.hab", false],
+  ]);
+
+  let prevented = false;
+  filter.listeners.keydown({
+    key: "Enter",
+    preventDefault: () => (prevented = true),
+  });
+  assert.equal(prevented, true);
+  assert.deepEqual(writes, []);
+
+  type("");
+  addresses = [entry("alpha@demo.hab", "stopped"), entry("beta@demo.hab")];
+  await refresh();
+  assert.equal(select.value, "");
+  assert.equal(byId("send-message").disabled, true);
+  const dropped =
+    "alpha@demo.hab は登録状態が「停止」になったため、宛先の選択を外しました。";
+  assert.equal(status.textContent, dropped);
+  await refresh();
+  assert.equal(status.textContent, dropped);
+
+  choose("beta@demo.hab");
+  assert.equal(status.textContent, "");
+  addresses = [entry("alpha@demo.hab")];
+  await refresh();
+  assert.equal(select.value, "");
+  assert.match(status.textContent, /^beta@demo\.hab は登録一覧からなくなった/);
+
+  choose("alpha@demo.hab");
+  listFails = true;
+  await refresh();
+  assert.equal(select.value, "");
+  assert.match(status.textContent, /登録一覧を確認できないため/);
+  listFails = false;
+  await refresh();
+  assert.equal(select.value, "");
+  assert.equal(status.textContent, "");
+  assert.deepEqual(writes, []);
+
+  choose("alpha@demo.hab");
+  byId("mail-text").value = "hello";
+  byId("send-form").listeners.submit({ preventDefault() {} });
+  await settle();
+  assert.deepEqual(writes, ["/api/mail/send"]);
+  assert.equal(filter.disabled, true);
+  assert.equal(select.disabled, true);
+  addresses = [entry("alpha@demo.hab", "stopped")];
+  await refresh();
+  assert.equal(select.value, "alpha@demo.hab");
+});
+
+test("recipient filter has a label in the dashboard page", () => {
+  const html = readFileSync(
+    new URL("../src/admin/web/index.html", import.meta.url),
+    "utf8",
+  );
+  assert.match(html, /<label for="mail-to-filter">/);
+  assert.match(html, /<input\s+id="mail-to-filter"/);
+});

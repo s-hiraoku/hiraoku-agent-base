@@ -33,10 +33,19 @@
           <form id="send-form" class="mail-box" aria-labelledby="send-title">
             <h3 id="send-title">メッセージを送る</h3>
             <div class="mail-field">
+              <label for="mail-to-filter">宛先を絞り込む</label>
+              <input
+                id="mail-to-filter"
+                type="search"
+                autocomplete="off"
+                placeholder="アドレスの一部"
+                aria-controls="mail-to"
+              />
               <label for="mail-to">宛先</label>
               <select id="mail-to" required>
                 <option value="">宛先を選択</option>
               </select>
+              <p id="mail-to-status" class="mail-status" role="status"></p>
             </div>
             <div id="compose-body" class="mail-field">
               <label for="mail-text">本文</label>
