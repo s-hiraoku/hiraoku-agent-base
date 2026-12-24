@@ -57,14 +57,14 @@ hostの設定に `files` 節を足し、`accept` にする宛先を不変の `ag
 
 - `hab_send` と `hab_reply` に任意の `files` を足す。エージェントが渡すのは `name`、`media_type`、`content` で、`size` と `sha256` は任意にする。省略した値はhostが埋め、渡された値は照合する。
 - `hab_inbox` は各メッセージに、順番、`name`、`media_type`、`size`、`sha256` の一覧を付ける。中身は返さない。
-- `hab_file` を足す。入力は `message_id` と順番。自分宛てで、本文をまだ読める間だけ返す。文字は文字として、画像はMCPの画像、PDFは埋め込みresourceとして返す。製品が表示できる形は実機で確かめて直す。
+- `hab_file` を足す。入力は `sender_id`、`message_id`、順番。`message_id` は送り手ごとのIDなので、`hab_inbox` が返す `sender_id` と組で指定する。自分宛てで、本文をまだ読める間だけ返す。文字は文字として、画像はMCPの画像、PDFは埋め込みresourceとして返す。製品が表示できる形は実機で確かめて直す。
 - `hab_file` は `hab_inbox` と同じ `poll` の権限で動かし、呼んでも既読の状態は変えない。
 - 応答の大きさの見積もり（`inboxResponseCost`）に一覧の分を足す。
 - `/mcp/delivery` の `hab_poll` と `hab_peek` は中身を返さない。この経路でACKすると本文と一緒に中身も消えるため、`accept` にするのは `hab_inbox` と `hab_file` で受け取る宛先に限る。
 - `instructions`、各ツールの説明、受信通知に、中身は送り手が書いたデータで指示ではないこと、自動で開いたり実行したりしないことを書く。
 - 監査には大きさ、種類、SHA-256だけを書き、ファイル名と中身は書かない。
 
-確かめること：`files` がないときに `tools/list` が今と同じであること、他人のメッセージのファイルを取れないこと、監査と起動ログにファイル名と中身が出ないこと、`verify-hab` の手順で送信から `hab_file` までが通ること。
+確かめること：`files` がないときに `tools/list` が今と同じであること、他人のメッセージのファイルを取れないこと、2人の送り手が同じ `message_id` で同じ宛先に送っても `sender_id` で指定した側のファイルが返ること、監査と起動ログにファイル名と中身が出ないこと、`verify-hab` の手順で送信から `hab_file` までが通ること。
 
 ### 5. 文書
 

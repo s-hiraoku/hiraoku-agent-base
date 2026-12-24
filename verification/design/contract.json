@@ -1351,10 +1351,10 @@
     },
     {
       "path": "docs/plans/file-parts.md",
-      "sha256": "8e64f70bb56b79ce476186edcbbee6fd264729d54fc2721925245e8e1fd56ca1",
+      "sha256": "39babea263aea64eed03ea8fe0c6ac9be5d6a700c24f8bc6552e4494755a6e77",
       "role": "context",
       "review": "reviewed",
-      "summary": "ADR-041の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と、実機で確かめることを書く。コードは未変更。",
+      "summary": "ADR-041の実装計画。契約、保存、宛先の設定、MCP、文書の順の作業と、実機で確かめることを書く。コードは未変更。 2026-12-24: file-parts計画のhab_file入力にsender_idを追加し、同じmessage_idの2送り手の確認項目を追加",
       "read_scope": "full"
     }
   ],
