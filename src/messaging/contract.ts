@@ -118,8 +118,8 @@ export class ContractError extends Error {
 const fail = (code: ErrorCode = "invalid_contract"): never => {
   throw new ContractError(code);
 };
-const encoder = new TextEncoder();
-const bytes = (s: string) => encoder.encode(s).byteLength;
+// Counts without encoding, so oversized input is refused before allocating for it.
+const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 function record(v: unknown): Record<string, unknown> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return fail();
   const proto = Object.getPrototypeOf(v);
@@ -204,7 +204,7 @@ export function validateLimits(limits: ContractLimits): void {
   )
     throw new ContractError("invalid_limits");
 }
-const textType = /^(?:text\/[a-z0-9][a-z0-9.+-]{0,63}|application\/json)$/;
+const textType = /^(?:text\/[a-z0-9][a-z0-9._+-]{0,63}|application\/json)$/;
 const startsWith = (data: Buffer, magic: string, offset = 0) =>
   data.subarray(offset, offset + magic.length).toString("latin1") === magic;
 /** Leading bytes each accepted non-text media type must have. */

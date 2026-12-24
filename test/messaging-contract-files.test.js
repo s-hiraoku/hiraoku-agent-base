@@ -75,6 +75,7 @@ test("text, PNG, PDF and the other listed types are accepted with their content"
     ["image/gif", "GIF89a"],
   ])
     accepts(file("a", type, latin1(head)));
+  accepts(file("a", "text/x_custom", Buffer.from("x")));
 });
 test("file parts are refused with invalid_contract without file limits", () => {
   rejects([textFile()], "invalid_contract", limits);
