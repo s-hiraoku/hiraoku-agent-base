@@ -195,6 +195,7 @@ textarea:read-only {
   display: grid;
   gap: 4px;
 }
+.mail-box input,
 .mail-box select {
   min-width: 0;
   width: 100%;
