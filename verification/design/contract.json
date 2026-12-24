@@ -923,10 +923,10 @@
     },
     {
       "path": "docs/host-service.md",
-      "sha256": "a51cd2a30a5259873d702db0fab33ce0e06ec0b9201795bb12a48d510caeb5f1",
+      "sha256": "b8ca5bde9a48fee68d88e05e7621cb247f42e037ef7fd8197260bb1f3cd0ab84",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Configured common Relay reads explicit private files, one `delivery` section (volume, queue, optional maintenance) and finite per-sender/queue capacities over the SQLite delivery store; the retired SQLite `store` section, `delivery.routing` and the JetStream `broker`/`pump` parts are refused, and a leftover jetstream-journal.sqlite blocks startup until drained and removed. ADR-024 (2026-11-17): status adds inboxes (unread, oldest_unread_at, doorbell) with unread_waiting and doorbell_lapsed problems, no callback URLs or secrets. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-19 (ADR-028): http.max_wait_ms holds only a waiting hab_inbox past timeout_ms, bounded by max_active_requests-1. Documents the opt-in CLI ping and dashboard operator mode, private bearer files, bounded status checks, and a durable local journal for outstanding operations."
+      "summary": "Configured common Relay reads explicit private files, one `delivery` section (volume, queue, optional maintenance) and finite per-sender/queue capacities over the SQLite delivery store; the retired SQLite `store` section, `delivery.routing` and the JetStream `broker`/`pump` parts are refused, and a leftover jetstream-journal.sqlite blocks startup until drained and removed. ADR-024 (2026-11-17): status adds inboxes (unread, oldest_unread_at, doorbell) with unread_waiting and doorbell_lapsed problems, no callback URLs or secrets. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-19 (ADR-028): http.max_wait_ms holds only a waiting hab_inbox past timeout_ms, bounded by max_active_requests-1. Documents the opt-in CLI ping and dashboard operator mode, private bearer files, bounded status checks, and a durable local journal for outstanding operations. 2026-12-24: docs/host-service.md のダッシュボードの説明に、直近 24 時間の受付件数の欄を足した"
     },
     {
       "path": "docs/local-mvp.md",
