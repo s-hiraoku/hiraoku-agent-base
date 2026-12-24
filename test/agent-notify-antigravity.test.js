@@ -175,7 +175,18 @@ function setup(t, { unread = [], auto } = {}) {
         : {}),
     });
   };
-  return { dir, agy, config, hab, read, make };
+  // `started` answers at init while agy is still running and writing into `dir`. The run log's
+  // exit line is the last of those writes, so wait for it before the directory is removed.
+  const turnsLogged = async (count) => {
+    const file = config.screen.cli.log_file;
+    const exits = () =>
+      existsSync(file)
+        ? readFileSync(file, "utf8").split('"exit_code"').length - 1
+        : 0;
+    for (let i = 0; i < 100 && exits() < count; i++) await delay(50);
+    assert.equal(exits(), count);
+  };
+  return { dir, agy, config, hab, read, make, turnsLogged };
 }
 
 /** A scripted run: emits the given lines, then exits with `code` (or never, if undefined). */
@@ -274,8 +285,7 @@ test("spawnAgy answers started at init, lets the turn finish and logs only its s
     "started",
   );
   assert.equal(f.agy.turnDone(), false);
-  for (let i = 0; i < 50 && !existsSync(cli.log_file); i++) await delay(50);
-  await delay(100);
+  await f.turnsLogged(1);
   assert.equal(f.agy.turnDone(), true);
   const log = readFileSync(cli.log_file, "utf8");
   assert.doesNotMatch(log, /秘密の返答|本文 m1/);
@@ -349,6 +359,7 @@ test("対応する marks the mail read, then starts one turn in the bound conver
   await n.check();
   await f.make().check();
   assert.equal(f.agy.calls().length, 1);
+  await f.turnsLogged(1);
 });
 
 test("nothing runs when HAB cannot be told the mail was read", async (t) => {
@@ -396,6 +407,7 @@ test("an auto_accept rule starts a turn for a matching message once; others wait
   assert.equal(n.get("allowed").state, "started");
   assert.equal(n.get("other").state, "shown");
   assert.deepEqual(f.read, ["allowed"]);
+  await f.turnsLogged(1);
 });
 
 test("the CLI route is fenced apart from display only, another agy and another workspace", async (t) => {
