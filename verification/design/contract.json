@@ -967,10 +967,10 @@
     },
     {
       "path": "docs/operations/host-launchagent.md",
-      "sha256": "3fc891c27ff86a2c3ff9d6929e6563f7e015afc800961f659603a11fd83b159b",
+      "sha256": "8129bcd9077ad14986b41708e432df5c968d4ae9619e6c6321066c1e2b3098cf",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Opt-in operator runbook pins tested merged release/artifact, explicit executable/config and private state, refuses existing jobs/listeners, and verifies all-deny readiness. User LaunchAgent semantics and owned-job cleanup are explicit. Relay supervision supplies no Adapter cycle, model/API launch or agent identity/roundtrip evidence. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. ADR-024 (2026-11-17): KeepAlive is always true (stop only with bootout), plus a separate local.hab.awake caffeinate job instead of wrapping the host."
+      "summary": "Opt-in operator runbook pins tested merged release/artifact, explicit executable/config and private state, refuses existing jobs/listeners, and verifies all-deny readiness. User LaunchAgent semantics and owned-job cleanup are explicit. Relay supervision supplies no Adapter cycle, model/API launch or agent identity/roundtrip evidence. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. ADR-024 (2026-11-17): KeepAlive is always true (stop only with bootout), plus a separate local.hab.awake caffeinate job instead of wrapping the host. 2026-12-24: host の LaunchAgent 手順書に版の切替と復旧の節を追加（#357）。Mac の実機では未確認。"
     },
     {
       "path": "docs/operations/oauth-ingress.md",
