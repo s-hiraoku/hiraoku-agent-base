@@ -28,6 +28,7 @@
 | [アドレスの改名](agent-address-rename.md) | 同じ ID を保った改名と旧名の扱い |
 | [ローカルサービス](host-service.md) | host の起動・設定・管理 CLI |
 | [ローカル MVP](local-mvp.md) | 1 コマンドで動作を確かめる手順 |
+| [実際のエージェントを使う接続試験](operations/native-trial.md) | 起動前から後片付けまでの手順と試験票 |
 
 ## 分野別
 
