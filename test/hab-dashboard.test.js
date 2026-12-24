@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { get, request as nodeRequest } from "node:http";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { URLSearchParams } from "node:url";
+import { URL, URLSearchParams } from "node:url";
+import { createContext, runInContext } from "node:vm";
 import { main as runHabAdmin } from "../scripts/hab-admin.ts";
 import { startDashboard } from "../src/admin/server.ts";
+import { dashboardTraffic } from "../src/admin/traffic.ts";
 import {
   hostAdminConnect,
   hostAdminReceive,
   hostAdminSession,
 } from "../src/host/admin.ts";
 import { startHost } from "../src/host/start.ts";
+import { authorizedDelivery } from "./delivery-fixture.js";
 import { fixture } from "./host-service-fixtures.js";
+import { limits, message } from "./mcp-http-fixtures.js";
 
 test("dashboard reads live diagnostics through its loopback viewer", async (t) => {
   const f = await fixture(t);
@@ -266,4 +271,207 @@ test("dashboard reads live diagnostics through its loopback viewer", async (t) =
 
   await dashboard.close();
   assert.ok(!existsSync(launchDirectory));
+});
+
+const HOUR = 60 * 60_000;
+const anyAgent = { authorize: (context) => ({ agent_id: context }) };
+
+async function dashboardSession(t, configPath) {
+  const dashboard = await startDashboard(configPath);
+  t.after(() => dashboard.close());
+  const launcher = readFileSync(dashboard.launcherPath, "utf8");
+  const url = new URL(launcher.match(/action="([^"]+)"/)[1]);
+  const proof = launcher.match(/name="launch" value="([^"]+)"/)[1];
+  const page = await new Promise((resolve, reject) => {
+    const launch = nodeRequest(
+      url,
+      {
+        method: "POST",
+        headers: {
+          origin: "null",
+          "content-type": "application/x-www-form-urlencoded",
+        },
+      },
+      (response) => {
+        response.setEncoding("utf8");
+        let body = "";
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () => resolve(body));
+      },
+    );
+    launch.on("error", reject);
+    launch.end(new URLSearchParams({ launch: proof }).toString());
+  });
+  const bearer = page.match(/name="hab-session" content="([^"]+)"/)[1];
+  return {
+    url,
+    headers: { authorization: "Bearer " + bearer, origin: url.origin },
+  };
+}
+
+test("traffic counts accepted messages in 24 UTC hours, once each in any state", async (t) => {
+  const f = await fixture(t);
+  const now = Date.parse("2026-03-10T12:34:56.000Z");
+  const current = Date.parse("2026-03-10T12:00:00.000Z");
+  const first = current - 23 * HOUR;
+  const starts = Array.from({ length: 24 }, (_, index) =>
+    new Date(first + index * HOUR).toISOString(),
+  );
+  const counts = () =>
+    dashboardTraffic(f.configPath, now).buckets.map((b) => b.accepted);
+
+  const missing = dashboardTraffic(f.configPath, now);
+  assert.equal(missing.observed_at, new Date(now).toISOString());
+  assert.deepEqual(
+    missing.buckets,
+    starts.map((start) => ({ start, accepted: 0 })),
+  );
+
+  const delivery = await authorizedDelivery(t, {
+    authorization: anyAgent,
+    limits,
+    directory: f.config.directory,
+  });
+  const raw = new DatabaseSync(delivery.options.path);
+  t.after(() => raw.close());
+  const accept = (index, acceptedAt, state = "pending") => {
+    const input = message(index.toString(16).padStart(32, "0"));
+    delivery.service.submit("a", input);
+    raw
+      .prepare(
+        "UPDATE delivery_messages SET accepted_at=?,state=? WHERE message_id=?",
+      )
+      .run(acceptedAt, state, input.message_id);
+    return input;
+  };
+  accept(1, first - 1);
+  accept(2, first);
+  accept(3, current - 1, "acked");
+  accept(4, current, "expired");
+  const resent = accept(5, current + 1);
+  const expected = new Array(24).fill(0);
+  expected[0] = 1;
+  expected[22] = 1;
+  expected[23] = 2;
+  assert.deepEqual(counts(), expected);
+  delivery.service.submit("a", resent);
+  assert.deepEqual(counts(), expected);
+});
+
+test("traffic route is guarded, redacted and fails on an unreadable store", async (t) => {
+  const f = await fixture(t);
+  const delivery = await authorizedDelivery(t, {
+    authorization: anyAgent,
+    limits,
+    directory: f.config.directory,
+  });
+  const input = {
+    ...message("1".padStart(32, "0")),
+    recipient_id: "private-recipient",
+  };
+  delivery.service.submit("private-sender", input);
+  const { url, headers } = await dashboardSession(t, f.configPath);
+  const request = (path, options) =>
+    globalThis.fetch(new URL(path, url), options);
+
+  assert.equal((await request("/api/traffic")).status, 401);
+  const otherOrigin = { ...headers, origin: "http://127.0.0.1:1" };
+  assert.equal(
+    (await request("/api/traffic", { headers: otherOrigin })).status,
+    403,
+  );
+  const post = await request("/api/traffic", { method: "POST", headers });
+  assert.equal(post.status, 405);
+  assert.equal(
+    (await request("/api/traffic?hours=48", { headers })).status,
+    400,
+  );
+
+  const response = await request("/api/traffic", { headers });
+  assert.equal(response.status, 200);
+  const json = await response.text();
+  const body = JSON.parse(json);
+  assert.deepEqual(Object.keys(body), ["observed_at", "buckets"]);
+  assert.equal(body.buckets.length, 24);
+  for (const bucket of body.buckets)
+    assert.deepEqual(Object.keys(bucket), ["start", "accepted"]);
+  assert.equal(
+    body.buckets.reduce((sum, bucket) => sum + bucket.accepted, 0),
+    1,
+  );
+  for (const value of [
+    input.message_id,
+    input.body.parts[0].text,
+    input.recipient_id,
+    "private-sender",
+  ])
+    assert.ok(!json.includes(value));
+
+  writeFileSync(
+    join(f.config.directory, "delivery.sqlite"),
+    "not a database".repeat(100),
+  );
+  const broken = await request("/api/traffic", { headers });
+  assert.equal(broken.status, 503);
+  assert.deepEqual(await broken.json(), { error: "diagnosis_unavailable" });
+});
+
+test("dashboard page shows a failed traffic read instead of zero counts", async () => {
+  const nodes = new Map();
+  const node = () => ({
+    textContent: "",
+    value: "",
+    hidden: false,
+    children: [],
+    append(...children) {
+      this.children.push(...children);
+    },
+    replaceChildren(...children) {
+      this.children = children;
+    },
+    addEventListener() {},
+    setAttribute() {},
+  });
+  const byId = (id) => nodes.get(id) ?? nodes.set(id, node()).get(id);
+  let failing = false;
+  const context = createContext({
+    Intl,
+    URLSearchParams,
+    location: { hash: "" },
+    history: { replaceState() {} },
+    document: {
+      getElementById: byId,
+      querySelector: () => ({ content: "a".repeat(43), remove() {} }),
+      createElement: node,
+      createElementNS: node,
+      createDocumentFragment: node,
+    },
+    fetch: async (path) => {
+      const ok = !(failing && path === "/api/traffic");
+      return {
+        ok,
+        status: ok ? 200 : 503,
+        json: async () =>
+          path === "/api/traffic"
+            ? {
+                observed_at: "2026-03-10T12:34:56.000Z",
+                buckets: [{ start: "2026-03-10T12:00:00.000Z", accepted: 3 }],
+              }
+            : { addresses: [] },
+      };
+    },
+  });
+  runInContext(
+    readFileSync(new URL("../src/admin/web/app.js", import.meta.url), "utf8"),
+    context,
+  );
+  await runInContext("refreshAddresses()", context);
+  assert.equal(byId("traffic-total").textContent, "合計 3 件");
+  assert.equal(byId("traffic-result").hidden, false);
+
+  failing = true;
+  await runInContext("refreshAddresses()", context);
+  assert.equal(byId("traffic-result").hidden, true);
+  assert.equal(byId("traffic-buckets").children.length, 0);
+  assert.match(byId("traffic-status").textContent, /読み込めませんでした/);
 });

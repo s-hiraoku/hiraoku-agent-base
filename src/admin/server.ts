@@ -13,6 +13,7 @@ import { MessagingError } from "../messaging/delivery-service.ts";
 import { isPublicToolError } from "../messaging/tool-errors.ts";
 import { dashboardAddresses, dashboardDiagnosis } from "./diagnostics.ts";
 import { DashboardSession, sessionPath } from "./session.ts";
+import { dashboardTraffic } from "./traffic.ts";
 
 const loopback = "127.0.0.1";
 const assets = [
@@ -21,7 +22,11 @@ const assets = [
   ["/style.css", "style.css", "text/css"],
 ] as const;
 
-const diagnosticRoutes = new Set(["/api/diagnostics", "/api/diagnosis"]);
+const diagnosticRoutes = new Set([
+  "/api/diagnostics",
+  "/api/diagnosis",
+  "/api/traffic",
+]);
 const mailRoutes = new Map([
   ["/api/mail", "GET"],
   ["/api/mail/status", "GET"],
@@ -264,9 +269,11 @@ async function handleMail(
 }
 
 function diagnose(configPath: string, path: string, query: string | undefined) {
-  if (path === "/api/diagnostics") {
+  if (path === "/api/diagnostics" || path === "/api/traffic") {
     if (query !== undefined) throw new RequestError(400, "invalid_query");
-    return dashboardAddresses(configPath);
+    return path === "/api/traffic"
+      ? dashboardTraffic(configPath)
+      : dashboardAddresses(configPath);
   }
   const fields = new URLSearchParams(query);
   const address = fields.get("address");

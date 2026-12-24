@@ -153,6 +153,21 @@
         </div>
         <p id="copy-status" class="copy-status" role="status"></p>
       </section>
+
+      <section class="panel" aria-labelledby="traffic-title">
+        <h2 id="traffic-title">直近 24 時間の受付件数</h2>
+        <p class="traffic-note">
+          HAB が受け付けたメッセージの数です。再送は数えません。
+        </p>
+        <p id="traffic-status" role="status"></p>
+        <div id="traffic-result" hidden>
+          <div class="list-meta">
+            <p id="traffic-total"></p>
+            <time id="traffic-observed"></time>
+          </div>
+          <ol id="traffic-buckets" class="traffic-buckets"></ol>
+        </div>
+      </section>
     </main>
 
     <dialog id="diagnosis" aria-labelledby="diagnosis-title">

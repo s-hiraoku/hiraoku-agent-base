@@ -210,10 +210,65 @@ function renderAddresses() {
       : "登録されたアドレスはありません。";
 }
 
+const formatHour = new Intl.DateTimeFormat("ja-JP", {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function svgElement(tag, attributes) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes))
+    node.setAttribute(name, value);
+  return node;
+}
+
+function trafficRow({ start, accepted }, max) {
+  const row = element("li");
+  const time = element("time", formatHour.format(new Date(start)));
+  time.dateTime = start;
+  const bar = svgElement("svg", {
+    viewBox: "0 0 100 10",
+    preserveAspectRatio: "none",
+    "aria-hidden": "true",
+  });
+  bar.append(svgElement("rect", { width: (accepted / max) * 100, height: 10 }));
+  row.append(time, bar, element("span", accepted + " 件"));
+  return row;
+}
+
+async function refreshTraffic() {
+  const status = $("traffic-status");
+  status.textContent = "受付件数を読み込んでいます。";
+  try {
+    const { observed_at, buckets } = await loadJson("/api/traffic");
+    const max = Math.max(1, ...buckets.map((bucket) => bucket.accepted));
+    const total = buckets.reduce((sum, bucket) => sum + bucket.accepted, 0);
+    $("traffic-buckets").replaceChildren(
+      ...buckets.map((bucket) => trafficRow(bucket, max)),
+    );
+    $("traffic-total").textContent = "合計 " + total + " 件";
+    const observed = $("traffic-observed");
+    observed.dateTime = observed_at;
+    observed.textContent =
+      "集計時刻 " + formatTime.format(new Date(observed_at));
+    $("traffic-result").hidden = false;
+    status.textContent = "";
+  } catch {
+    // Never leave old or zero counts on screen after a failed read.
+    $("traffic-result").hidden = true;
+    $("traffic-buckets").replaceChildren();
+    status.textContent =
+      "受付件数を読み込めませんでした。HAB の状態を確かめてから更新してください。";
+  }
+}
+
 async function refreshAddresses() {
   const refresh = $("refresh");
   const updated = $("last-updated");
   refresh.disabled = true;
+  const traffic = refreshTraffic();
   $("list-status").textContent = "診断を読み込んでいます。";
   try {
     ({ addresses } = await loadJson("/api/diagnostics"));
@@ -229,6 +284,7 @@ async function refreshAddresses() {
     updated.hidden = true;
     $("list-status").textContent = errorMessage(error);
   } finally {
+    await traffic;
     refresh.disabled = false;
     if (operator) renderRecipients();
   }
