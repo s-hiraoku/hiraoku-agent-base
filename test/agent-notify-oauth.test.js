@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -43,7 +44,11 @@ function fakeIssuer(answer, delayMs = 0) {
     const n = calls.length;
     if (delayMs) await new Promise((done) => setTimeout(done, delayMs));
     const [status, json] = answer(n);
-    if (status === 0) throw new TypeError("fetch failed");
+    // As Node's fetch reports a refused connection: nothing was sent.
+    if (status === 0)
+      throw new TypeError("fetch failed", {
+        cause: { code: "ECONNREFUSED", syscall: "connect" },
+      });
     return new Response(JSON.stringify(json), { status });
   };
   return { calls, fetch };
@@ -152,7 +157,11 @@ test("a refused grant asks for login; a failed request is retried later; the fil
   assert.equal(await token.problem(), "token_refresh_failed");
   answer = [200, { access_token: "", expires_in: 600 }];
   assert.equal(await token.problem(), "token_refresh_failed");
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), expired);
+  // Only the unreadable success is counted: the others certainly spent nothing.
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), {
+    ...expired,
+    refresh_unconfirmed: 1,
+  });
   assert.equal(existsSync(`${file}.lock`), false);
 });
 
@@ -363,4 +372,221 @@ test("hab-notify with token.oauth refreshes before calling HAB and prints no tok
   assert.equal(await main(["--config", config, "login"], out), 2);
   assert.deepEqual(JSON.parse(lines.at(-1)), { error: "oauth_not_configured" });
   assert.equal(/synthetic-(at|rt)/.test(lines.join("\n")), false);
+});
+
+const granted = () =>
+  new Response(
+    JSON.stringify({
+      access_token: "synthetic-at-2",
+      refresh_token: "synthetic-rt-2",
+      expires_in: 600,
+    }),
+  );
+const lostBody = (status = 200) => ({
+  status,
+  ok: status < 400,
+  text: async () => {
+    throw new TypeError("terminated");
+  },
+});
+const stored = (file) => JSON.parse(readFileSync(file, "utf8"));
+
+/** A token over a fetch that answers each request with the next of `answers`. */
+function scripted(file, answers) {
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push(Object.fromEntries(new URLSearchParams(init.body)));
+    const answer = answers[Math.min(calls.length, answers.length) - 1];
+    return answer();
+  };
+  const create = () => new OAuthTokenFile(tokenOptions(file, fetch));
+  return { calls, create };
+}
+
+test("a lost response is retried once, and a success clears the count", async (t) => {
+  const { file } = setup(t, expired);
+  const { calls, create } = scripted(file, [() => lostBody(), granted]);
+  assert.equal(await create().problem(), "token_refresh_failed");
+  assert.equal(stored(file).refresh_unconfirmed, 1);
+  assert.equal(await create().authorization(), "Bearer synthetic-at-2");
+  assert.deepEqual(
+    calls.map((call) => call.refresh_token),
+    ["synthetic-rt-1", "synthetic-rt-1"],
+  );
+  assert.equal("refresh_unconfirmed" in stored(file), false);
+});
+
+test("two unknown outcomes stop for good, also after a restart", async (t) => {
+  const unknown = {
+    "lost body": () => lostBody(),
+    timeout: () => {
+      throw new globalThis.DOMException("timed out", "TimeoutError");
+    },
+    reset: () => {
+      throw new TypeError("fetch failed", {
+        cause: { code: "ECONNRESET", syscall: "read" },
+      });
+    },
+    "no cause": () => {
+      throw new TypeError("fetch failed");
+    },
+    "unreadable success": () => new Response("<html>"),
+    "oversized success": () => new Response("x".repeat(70_000)),
+  };
+  for (const [name, answer] of Object.entries(unknown)) {
+    const { file } = setup(t, expired);
+    const { calls, create } = scripted(file, [answer]);
+    assert.equal(await create().problem(), "token_refresh_failed", name);
+    await assert.rejects(create().authorization(), (error) => {
+      assert.equal(error.code, "token_login_required", name);
+      assert.equal(/synthetic/.test(JSON.stringify(error)), false);
+      return true;
+    });
+    assert.equal(await create().problem(), "token_login_required", name);
+    assert.equal(calls.length, 2, name);
+  }
+});
+
+test("a request that was not sent or was refused is never counted", async (t) => {
+  const failing = (syscall) => () => {
+    throw new TypeError("fetch failed", { cause: { syscall } });
+  };
+  const known = {
+    "name resolution": failing("getaddrinfo"),
+    "every address refused": () => {
+      throw new TypeError("fetch failed", {
+        cause: new AggregateError([
+          { syscall: "connect" },
+          { syscall: "connect" },
+        ]),
+      });
+    },
+    503: () => new Response("<html>unavailable</html>", { status: 503 }),
+    "503 with a lost body": () => lostBody(503),
+    429: () => new Response("{}", { status: 429 }),
+  };
+  for (const [name, answer] of Object.entries(known)) {
+    // Also after one unknown outcome: the retry stays available.
+    const { file } = setup(t, expired);
+    const { calls, create } = scripted(file, [
+      () => lostBody(),
+      answer,
+      answer,
+      answer,
+      answer,
+      granted,
+    ]);
+    for (let n = 0; n < 5; n++)
+      assert.equal(await create().problem(), "token_refresh_failed", name);
+    assert.equal(stored(file).refresh_unconfirmed, 1, name);
+    assert.equal(await create().authorization(), "Bearer synthetic-at-2", name);
+    assert.equal(calls.length, 6, name);
+  }
+});
+
+test("a real refused connection never stops the refresh", async (t) => {
+  const { file } = setup(t, expired);
+  const token = new OAuthTokenFile(
+    tokenOptions(file, globalThis.fetch, {
+      token_endpoint: `http://127.0.0.1:${await freePort()}/oauth/token`,
+    }),
+  );
+  for (let n = 0; n < 3; n++)
+    assert.equal(await token.problem(), "token_refresh_failed");
+  assert.deepEqual(stored(file), expired);
+});
+
+test("a new token that cannot be saved counts as an unknown outcome", async (t) => {
+  const { dir, file } = setup(t, expired);
+  const { calls, create } = scripted(file, [
+    () => {
+      chmodSync(dir, 0o500);
+      return granted();
+    },
+  ]);
+  for (const code of ["token_write_failed", "token_login_required"]) {
+    assert.equal(await create().problem(), code);
+    // The read-only folder also kept the lock from being removed.
+    chmodSync(dir, 0o700);
+    rmSync(`${file}.lock`);
+  }
+  assert.equal(await create().problem(), "token_login_required");
+  assert.equal(calls.length, 2);
+});
+
+test("nothing is sent when the attempt cannot be recorded", async (t) => {
+  const { dir } = setup(t);
+  // The lock can be taken, but the temporary file's name is too long to create.
+  const file = join(dir, `${"t".repeat(240)}.json`);
+  writeFileSync(file, JSON.stringify(expired), { mode: 0o600 });
+  const { calls, create } = scripted(file, [granted]);
+  assert.equal(await create().problem(), "token_write_failed");
+  assert.equal(calls.length, 0);
+});
+
+test("a file left by a process that died mid-request allows one request", async (t) => {
+  const { file } = setup(t, { ...expired, refresh_unconfirmed: 1 });
+  const { calls, create } = scripted(file, [() => lostBody()]);
+  assert.equal(await create().problem(), "token_login_required");
+  assert.equal(await create().problem(), "token_login_required");
+  assert.equal(calls.length, 1);
+});
+
+test("a new login clears the stop and refreshing works again", async (t) => {
+  const { file } = setup(t, { ...expired, refresh_unconfirmed: 2 });
+  const { calls, create } = scripted(file, [granted]);
+  assert.equal(await create().problem(), "token_login_required");
+  assert.equal(calls.length, 0);
+  await create().exchangeCode("synthetic-code", "v", "http://127.0.0.1:1/cb");
+  assert.equal("refresh_unconfirmed" in stored(file), false);
+  writeFileSync(
+    file,
+    JSON.stringify({ ...stored(file), expires_at: NOW / 1000 - 10 }),
+  );
+  assert.equal(await create().authorization(), "Bearer synthetic-at-2");
+  assert.equal(calls.at(-1).grant_type, "refresh_token");
+});
+
+test("concurrent processes send one refresh token at most twice", async (t) => {
+  const { file } = setup(t, expired);
+  let requests = 0;
+  // Reads the request, then drops the connection without an answer.
+  const issuer = createServer((request) => {
+    requests++;
+    request.resume().on("end", () => request.socket.destroy());
+  });
+  await new Promise((done) => issuer.listen(0, "127.0.0.1", done));
+  t.after(() => issuer.close());
+  const options = {
+    file,
+    token_endpoint: `http://127.0.0.1:${issuer.address().port}/oauth/token`,
+    client_id: "public-client",
+    resource: "https://hab.example/hab/mcp",
+  };
+  const source = new URL("../src/agent-notify/oauth-token.ts", import.meta.url);
+  const script = `
+    const { OAuthTokenFile } = await import(${JSON.stringify(source.href)});
+    const token = new OAuthTokenFile(${JSON.stringify(options)});
+    process.stdout.write(await token.problem());
+  `;
+  const results = await Promise.all(
+    Array.from(
+      { length: 4 },
+      () =>
+        new Promise((done, failed) =>
+          execFile(
+            globalThis.process.execPath,
+            ["--input-type=module", "-e", script],
+            (error, out) => (error ? failed(error) : done(out)),
+          ),
+        ),
+    ),
+  );
+  assert.equal(requests, 2);
+  assert.deepEqual(results.sort(), [
+    "token_login_required",
+    "token_login_required",
+    "token_login_required",
+    "token_refresh_failed",
+  ]);
 });
