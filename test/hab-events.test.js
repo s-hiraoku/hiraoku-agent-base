@@ -722,7 +722,12 @@ test("a slow delivery pass is not mistaken for an outage", async (t) => {
   await f.send("b", f.a.address, "one");
   await f.send("b", f.a.address, "two");
   f.events.start();
-  await new Promise((r) => setTimeout(r, 3200));
+  // Wait for both deliveries rather than a fixed time: on a slow CI runner the two POSTs
+  // (2.4 s at least) have finished after 3.2 s only most of the time (2026-12-23: one).
+  const deadline = Date.now() + 15_000;
+  while (f.h.events().length < 2 && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
   assert.equal(f.h.events().length, 2);
   assert.equal(f.events.subscriptions()[0].expires_at, until);
 });
