@@ -14,6 +14,7 @@
     "check": "npm run typecheck",
     "lint": "eslint src test scripts/*.ts scripts/lib/*.ts scripts/*.mjs scripts/lib/*.mjs docs/diagrams/*.ts docs/diagrams/*.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.diagrams.json",
+    "design:sync": "node scripts/design-sync.ts",
     "demo:hab-mvp": "node scripts/hab-mvp-demo.mjs",
     "test:hab-mvp": "node --test test/local-mvp.test.js",
     "hab:host": "node scripts/hab-host.ts",
