@@ -283,6 +283,16 @@ export function hostAdminAddressDirectory(configPath: string) {
   }));
 }
 
+/** Current address of each registered agent ID; unregistered IDs are absent. */
+export function hostAdminAddressesOf(
+  configPath: string,
+  agentIds: readonly string[],
+) {
+  return withRegistry(configPath, ({ registry }) =>
+    registry.addressesOf(agentIds),
+  );
+}
+
 /** ADR-032: name the product session an address stands for. */
 export function hostAdminSession(
   configPath: string,

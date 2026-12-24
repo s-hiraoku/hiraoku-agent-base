@@ -238,17 +238,50 @@ function trafficRow({ start, accepted }, max) {
   return row;
 }
 
+function formatDuration(ms) {
+  if (ms === null) return "まだありません";
+  if (ms < 1000) return ms + " ミリ秒";
+  if (ms < 60_000) return (ms / 1000).toFixed(1) + " 秒";
+  const minutes = Math.round(ms / 60_000);
+  return minutes < 60
+    ? minutes + " 分"
+    : Math.floor(minutes / 60) + " 時間 " + (minutes % 60) + " 分";
+}
+
+function renderTrafficDetail(recipients, ack) {
+  $("traffic-recipients").replaceChildren(
+    ...recipients.map(({ address, accepted }) => {
+      const row = element("li");
+      row.append(
+        element("span", address ?? "不明"),
+        element("span", accepted + " 件"),
+      );
+      return row;
+    }),
+  );
+  $("traffic-ack-median").textContent = formatDuration(ack.median_ms);
+  $("traffic-ack-max").textContent = formatDuration(ack.max_ms);
+  $("traffic-ack-measured").textContent = ack.measured + " 件";
+  $("traffic-ack-unacked").textContent = ack.unacked + " 件";
+}
+
 async function refreshTraffic() {
   const status = $("traffic-status");
   status.textContent = "受付件数を読み込んでいます。";
   try {
-    const { observed_at, buckets } = await loadJson("/api/traffic");
+    const {
+      observed_at,
+      buckets,
+      recipients = [],
+      ack = { median_ms: null, max_ms: null, measured: 0, unacked: 0 },
+    } = await loadJson("/api/traffic");
     const max = Math.max(1, ...buckets.map((bucket) => bucket.accepted));
     const total = buckets.reduce((sum, bucket) => sum + bucket.accepted, 0);
     $("traffic-buckets").replaceChildren(
       ...buckets.map((bucket) => trafficRow(bucket, max)),
     );
     $("traffic-total").textContent = "合計 " + total + " 件";
+    renderTrafficDetail(recipients, ack);
     const observed = $("traffic-observed");
     observed.dateTime = observed_at;
     observed.textContent =
@@ -259,6 +292,7 @@ async function refreshTraffic() {
     // Never leave old or zero counts on screen after a failed read.
     $("traffic-result").hidden = true;
     $("traffic-buckets").replaceChildren();
+    $("traffic-recipients").replaceChildren();
     status.textContent =
       "受付件数を読み込めませんでした。HAB の状態を確かめてから更新してください。";
   }
