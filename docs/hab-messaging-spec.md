@@ -226,6 +226,8 @@ threadは登録された2個体にscopeを固定する。返信先は元の送�
 
 管理添付（画像・音声・任意ファイル等のbytes転送）は廃止した。契約は添付partを持たず、添付partを含む送信は配送前の契約検証で拒否する。受信inboxの添付列（inbox schema 3）は、明示migrationで削除して開き続ける。旧SQLite配送storeの添付table（Relay schema 4）は、配送storeごと廃止した。
 
+**ADR-041による改訂。** 上の段落の「添付partを持たず、拒否する」と、受入れ条件の「添付part」の拒否は、hostの設定に`files`がない場合にだけ当てはまる。`files`があるhostは、小さいファイルを共通メッセージの`file` part（`name`、`media_type`、`size`、`sha256`、`content`）として受け付ける。種類と上限を検証し、`accept`にした宛先にだけ配送する（[ADR-041](hab-decisions.md)、[使い方と上限](common-mcp-connection.md#ファイルを送る受け取るfiles-がある-host-だけ)）。廃止した管理添付の基盤、大きいファイルの分割転送、URLの取得は持たない。
+
 ## 6. 同一性、時刻、期限
 
 重複キーは **`(sender_id, message_id)`**。hostは同じキーの同じ内容に同じ受付receiptと現状態を返し、message、delivery、Task、通知を追加しない。同じキーで異なる内容は`conflict`とする。

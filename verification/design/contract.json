@@ -306,17 +306,17 @@
     },
     {
       "path": "docs/common-mcp-connection.md",
-      "sha256": "188d11988a5c22594432adbf4a414873bb0fee9fd4a24016d1d78fcae70ebaf7",
+      "sha256": "9c7017c9385ab86ad8aa71229edecaa8aee1751959c5cb98e6caa428103c84e1",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Authoritative standard connection: existing native MCP client, no product-dependent delivery/runner; approved group membership selects own address, five common operations. Resolve and durable outbox precede send, immutable IDs/deadline survive uncertain outcomes; recipient dedups and commits body plus ACK retry before ACK. Content/reply/permissions remain recipient responsibility. Finite bearer cleanup differs from persistent OAuth. Product discovery, actual agency, durable integration and resident operation have distinct evidence. The arrival notifier (ADR-021) uses hab_peek at /mcp/delivery to show new mail without reading it. Reviewed PR #216: send ends the turn without a wait loop or starting the recipient; replies arrive through inbox and status exposes reply_state. Low-level durable send/receive and evidence boundaries remain unchanged. PR225 review: Japanese send/status table includes reply_watch; appended bounded owner-runner integration and external Dots wake/read/ACK boundary. Original cited ranges retain identical bytes and positions. Automatic-review follow-up: complete-set has_unread_replies instead of truncated-summary inference, and signal-fenced batch shutdown; synthetic regression evidence only. 2026-11-19 (ADR-025): hab_discover directory lists every active registered address by default (other groups: names and state only); registry.discovery.directory group keeps the group-only list. 2026-11-19 (ADR-028): hab_inbox wait_secs/waited_secs and when to use it. The agent catalog accepts optional replay-bound request IDs for prepared send and reply operations. A prepared send can pin its recipient ID. Clients reconcile by the same ID before retrying. An authenticated history cursor pages retained read messages without changing unread rows."
+      "summary": "Authoritative standard connection: existing native MCP client, no product-dependent delivery/runner; approved group membership selects own address, five common operations. Resolve and durable outbox precede send, immutable IDs/deadline survive uncertain outcomes; recipient dedups and commits body plus ACK retry before ACK. Content/reply/permissions remain recipient responsibility. Finite bearer cleanup differs from persistent OAuth. Product discovery, actual agency, durable integration and resident operation have distinct evidence. The arrival notifier (ADR-021) uses hab_peek at /mcp/delivery to show new mail without reading it. Reviewed PR #216: send ends the turn without a wait loop or starting the recipient; replies arrive through inbox and status exposes reply_state. Low-level durable send/receive and evidence boundaries remain unchanged. PR225 review: Japanese send/status table includes reply_watch; appended bounded owner-runner integration and external Dots wake/read/ACK boundary. Original cited ranges retain identical bytes and positions. Automatic-review follow-up: complete-set has_unread_replies instead of truncated-summary inference, and signal-fenced batch shutdown; synthetic regression evidence only. 2026-11-19 (ADR-025): hab_discover directory lists every active registered address by default (other groups: names and state only); registry.discovery.directory group keeps the group-only list. 2026-11-19 (ADR-028): hab_inbox wait_secs/waited_secs and when to use it. The agent catalog accepts optional replay-bound request IDs for prepared send and reply operations. A prepared send can pin its recipient ID. Clients reconcile by the same ID before retrying. An authenticated history cursor pages retained read messages without changing unread rows. 2026-12-25: ADR-041 のファイル送信の使い方、host 設定、保存と削除、製品の未確認事項を追記し、仕様に ADR-041 による改訂の段落を足した"
     },
     {
       "path": "docs/connections/agent-setup.md",
-      "sha256": "e3e737b73a564071af7233b8633db89265f2f94b10134a9796b8cf4c35fda4e0",
+      "sha256": "cd87e3beb83e6a84b22cc4fda336c2c1f44f776a9fd913e108186b6cd74a6f49",
       "role": "context",
       "review": "reviewed",
-      "summary": "How-to for connecting every agent product to HAB: receive/show/act per product with copy-paste prompts for each product's own AI, a 2026-11-20 Mac mini result table (confirmed/unconfirmed), and troubleshooting. Restates ADR-015/021/023 (reply only when the receiver's own settings allow it); adds no requirement. 2026-11-23: Antigravity setup section and recipe (hook via notifier_wake, headless CLI handoff, mcp(hab/*) permission); Gemini app keeps on-request receive. Antigravity setup now uses DCR with a pinned client ID, the app conversation ID, and the antigravity-relay sidecar enabled in the Automations Dashboard. 2026-12-24: agent-setup.md の「うまく動かないときに確かめる」に、認証・ツールの一覧・名義・受信を順に確かめる表を追加（#358）"
+      "summary": "How-to for connecting every agent product to HAB: receive/show/act per product with copy-paste prompts for each product's own AI, a 2026-11-20 Mac mini result table (confirmed/unconfirmed), and troubleshooting. Restates ADR-015/021/023 (reply only when the receiver's own settings allow it); adds no requirement. 2026-11-23: Antigravity setup section and recipe (hook via notifier_wake, headless CLI handoff, mcp(hab/*) permission); Gemini app keeps on-request receive. Antigravity setup now uses DCR with a pinned client ID, the app conversation ID, and the antigravity-relay sidecar enabled in the Automations Dashboard. 2026-12-24: agent-setup.md の「うまく動かないときに確かめる」に、認証・ツールの一覧・名義・受信を順に確かめる表を追加（#358） 2026-12-25: ADR-041 のファイル送信の使い方、host 設定、保存と削除、製品の未確認事項を追記し、仕様に ADR-041 による改訂の段落を足した"
     },
     {
       "path": "docs/connections/claude-code-connection.md",
@@ -356,10 +356,10 @@
     },
     {
       "path": "docs/delivery-store.md",
-      "sha256": "e03ed0dc5c70d34cee3242ac767958bf45d229fb1c5a04a3f277543736171b64",
+      "sha256": "20b3cbdcdc56e51cd122ad06bdd45bbc0f344bffe4cdec7ea97b1b15a116c014",
       "role": "normative",
       "review": "reviewed",
-      "summary": "ADR-018 delivery store: one private SQLite file holds admission, body, leases, retries, saved ACKs and the redacted audit; synchronous Registry guard per operation; store rules commit in the state-changing transaction; expiry, 30-day retention and replay-bound collection; file/volume checks; whole-generation backup/restore with an expiry hold; drained upgrade from and rollback to the JetStream build; single-VM failure domain."
+      "summary": "ADR-018 delivery store: one private SQLite file holds admission, body, leases, retries, saved ACKs and the redacted audit; synchronous Registry guard per operation; store rules commit in the state-changing transaction; expiry, 30-day retention and replay-bound collection; file/volume checks; whole-generation backup/restore with an expiry hold; drained upgrade from and rollback to the JetStream build; single-VM failure domain. 2026-12-25: ADR-041 のファイル送信の使い方、host 設定、保存と削除、製品の未確認事項を追記し、仕様に ADR-041 による改訂の段落を足した"
     },
     {
       "path": "docs/delivery/agent-capacity.md",
@@ -415,10 +415,10 @@
     },
     {
       "path": "docs/hab-messaging-spec.md",
-      "sha256": "6b2f2dae0f9e227fc1fc0c3dd46cf03b56d35055b97b12e276a840364a9542da",
+      "sha256": "4a8a77b2f973cae48d6a88b2379f9931ee93b80d6096c3c7db7d91a1c7994264",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Adopted draft-v2 store-and-forward design: reusable core independent of HAB names, products, MCP/provider/UI/Task; mandatory current auth/guard through commit, approved-group address scope, opaque IDs. A 2026-11-06 revision note (ADR-016) named the modules, and ADR-018 (2026-11-13) makes the host's single SQLite file the only delivery store, replacing JetStream. Durable sender/Relay/recipient checkpoints, stable dedup/fingerprint/TTL, fenced lease and committed ACK replay versus stale uncommitted ACK, bounded recovery/fairness/loop budgets. ACK atomic body deletion with minimum receipt retention and separate local application handoff. Managed attachments are abolished and attachment parts are refused; the Task bridge has explicit boundaries. Dated implementation tables and proposed numeric/API settings must not masquerade as current coverage; G0/G1/G2/G3 are path-scoped. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. 2026-11-19: Gemini and Antigravity join the same registration/delivery contract (example addresses only)."
+      "summary": "Adopted draft-v2 store-and-forward design: reusable core independent of HAB names, products, MCP/provider/UI/Task; mandatory current auth/guard through commit, approved-group address scope, opaque IDs. A 2026-11-06 revision note (ADR-016) named the modules, and ADR-018 (2026-11-13) makes the host's single SQLite file the only delivery store, replacing JetStream. Durable sender/Relay/recipient checkpoints, stable dedup/fingerprint/TTL, fenced lease and committed ACK replay versus stale uncommitted ACK, bounded recovery/fairness/loop budgets. ACK atomic body deletion with minimum receipt retention and separate local application handoff. Managed attachments are abolished and attachment parts are refused; the Task bridge has explicit boundaries. Dated implementation tables and proposed numeric/API settings must not masquerade as current coverage; G0/G1/G2/G3 are path-scoped. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. 2026-11-19: Gemini and Antigravity join the same registration/delivery contract (example addresses only). 2026-12-25: ADR-041 のファイル送信の使い方、host 設定、保存と削除、製品の未確認事項を追記し、仕様に ADR-041 による改訂の段落を足した"
     },
     {
       "path": "docs/hab-principles.md",
@@ -923,10 +923,10 @@
     },
     {
       "path": "docs/host-service.md",
-      "sha256": "b8ca5bde9a48fee68d88e05e7621cb247f42e037ef7fd8197260bb1f3cd0ab84",
+      "sha256": "f9382deafb70feff7ab7cbdab812c1620776c74db8aeb86721126cd8b08aa499",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Configured common Relay reads explicit private files, one `delivery` section (volume, queue, optional maintenance) and finite per-sender/queue capacities over the SQLite delivery store; the retired SQLite `store` section, `delivery.routing` and the JetStream `broker`/`pump` parts are refused, and a leftover jetstream-journal.sqlite blocks startup until drained and removed. ADR-024 (2026-11-17): status adds inboxes (unread, oldest_unread_at, doorbell) with unread_waiting and doorbell_lapsed problems, no callback URLs or secrets. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-19 (ADR-028): http.max_wait_ms holds only a waiting hab_inbox past timeout_ms, bounded by max_active_requests-1. Documents the opt-in CLI ping and dashboard operator mode, private bearer files, bounded status checks, and a durable local journal for outstanding operations. 2026-12-24: docs/host-service.md のダッシュボードの説明に、直近 24 時間の受付件数の欄を足した"
+      "summary": "Configured common Relay reads explicit private files, one `delivery` section (volume, queue, optional maintenance) and finite per-sender/queue capacities over the SQLite delivery store; the retired SQLite `store` section, `delivery.routing` and the JetStream `broker`/`pump` parts are refused, and a leftover jetstream-journal.sqlite blocks startup until drained and removed. ADR-024 (2026-11-17): status adds inboxes (unread, oldest_unread_at, doorbell) with unread_waiting and doorbell_lapsed problems, no callback URLs or secrets. 2026-11-19 (PR #235): admin-status inboxes add doorbell_last_rang_at/doorbell_last_status/doorbell_last_delivered_at and doorbell_failing; no other behavior change. 2026-11-19 (ADR-028): http.max_wait_ms holds only a waiting hab_inbox past timeout_ms, bounded by max_active_requests-1. Documents the opt-in CLI ping and dashboard operator mode, private bearer files, bounded status checks, and a durable local journal for outstanding operations. 2026-12-24: docs/host-service.md のダッシュボードの説明に、直近 24 時間の受付件数の欄を足した 2026-12-25: ADR-041 のファイル送信の使い方、host 設定、保存と削除、製品の未確認事項を追記し、仕様に ADR-041 による改訂の段落を足した"
     },
     {
       "path": "docs/local-mvp.md",
@@ -1470,14 +1470,14 @@
       "citations": [
         {
           "path": "docs/common-mcp-connection.md",
-          "start": 89,
-          "end": 109,
+          "start": 165,
+          "end": 185,
           "excerpt_sha256": "b6c860b0a49f4cd64dc1aeaa8e0f879d865fb98c35b60f91f24c7ccde1f0f88a"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 261,
-          "end": 265,
+          "start": 263,
+          "end": 267,
           "excerpt_sha256": "52a7c79303b6a85d8c5be8e2639b54acbbc349ee095fb3e789f3b748eb62955f"
         },
         {
@@ -1501,8 +1501,8 @@
       "citations": [
         {
           "path": "docs/common-mcp-connection.md",
-          "start": 89,
-          "end": 96,
+          "start": 165,
+          "end": 172,
           "excerpt_sha256": "a031ed7753e89a69c83735458aecd5314a5f7e57f695e036aa32d6ac35042118"
         },
         {
@@ -1708,14 +1708,14 @@
       "citations": [
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 231,
-          "end": 237,
+          "start": 233,
+          "end": 239,
           "excerpt_sha256": "013a8ac94cd957459ffad71ee0eaa1bf505fcc59681008f7482ab60277e63f76"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 289,
-          "end": 304,
+          "start": 291,
+          "end": 306,
           "excerpt_sha256": "ca4d65ac1723072bc2d9dbeb8eb757e1a93fa6a44a602c8021063163c3acbc06"
         }
       ]
@@ -1734,8 +1734,8 @@
       "citations": [
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 376,
-          "end": 402,
+          "start": 378,
+          "end": 404,
           "excerpt_sha256": "c4eb4f938e6666220be1b32fe3f177687b8603503c561b441a34e9370ea29110"
         },
         {
@@ -1785,14 +1785,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 307,
-          "end": 313,
+          "start": 309,
+          "end": 315,
           "excerpt_sha256": "6fa96be01c0d18adb3702e802a766124c909faae32e57f647002819c0304e41b"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 332,
-          "end": 336,
+          "start": 334,
+          "end": 338,
           "excerpt_sha256": "b3e55b150068c586c8f1a1ea1ad09948721543821c2a94a3961ae9625e0d1c94"
         }
       ]
@@ -1843,8 +1843,8 @@
         },
         {
           "path": "docs/common-mcp-connection.md",
-          "start": 153,
-          "end": 171,
+          "start": 229,
+          "end": 247,
           "excerpt_sha256": "d44bd112fbce49573bd5747fd307885c2dfe6e71099dd7904e8a4b4806fd0bf1"
         },
         {
@@ -1931,8 +1931,8 @@
       "citations": [
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 493,
-          "end": 499,
+          "start": 495,
+          "end": 501,
           "excerpt_sha256": "10727196cb3b046d8f85a9fcca947b9bc7b847948cfda99f9a8d88538e608752"
         },
         {
@@ -1955,8 +1955,8 @@
         },
         {
           "path": "docs/delivery-store.md",
-          "start": 40,
-          "end": 58,
+          "start": 59,
+          "end": 77,
           "excerpt_sha256": "b163b0dbb2cf116bedfb09833824480c9de044efeab9bc07410a87ac21b6ba0b"
         }
       ]
@@ -2068,8 +2068,8 @@
         },
         {
           "path": "docs/host-service.md",
-          "start": 169,
-          "end": 183,
+          "start": 203,
+          "end": 217,
           "excerpt_sha256": "b328717f2afbfc80401d10731d5fb119e8ab616495e01783a40e1c9c522d0760"
         },
         {
@@ -2249,8 +2249,8 @@
         },
         {
           "path": "docs/host-service.md",
-          "start": 228,
-          "end": 240,
+          "start": 262,
+          "end": 274,
           "excerpt_sha256": "95b5d36ae9aca720a502a86f0353936194fed97327a419df601b96294fee8f91"
         },
         {
@@ -2707,8 +2707,8 @@
         },
         {
           "path": "docs/host-service.md",
-          "start": 215,
-          "end": 225,
+          "start": 249,
+          "end": 259,
           "excerpt_sha256": "4c5d21d7b33a7e635abb3d40c6b734bca98b0415bb09cdf3372a0384a2477971"
         },
         {
@@ -2751,8 +2751,8 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 443,
-          "end": 443,
+          "start": 445,
+          "end": 445,
           "excerpt_sha256": "58f2f21709f8c84a9bf385cfd211d35c3cc6d59b0fd4634aca7068070255c811"
         }
       ]
@@ -2778,14 +2778,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 264,
-          "end": 265,
+          "start": 266,
+          "end": 267,
           "excerpt_sha256": "64b8bcc6106da45977852cbcf80348920e1b8f3089194adf165a4f6329e3c0c3"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 295,
-          "end": 295,
+          "start": 297,
+          "end": 297,
           "excerpt_sha256": "3d06952c98d346a96204ffa3119946005d2291432b6b76be883a4afe6ed95fbe"
         }
       ]
@@ -2815,14 +2815,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 231,
-          "end": 235,
+          "start": 233,
+          "end": 237,
           "excerpt_sha256": "278d1c9a53403c86ab41f00034791d80a6bbdb3be0688fb62584395c3b27fb2c"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 376,
-          "end": 376,
+          "start": 378,
+          "end": 378,
           "excerpt_sha256": "7efd6339c650850bf02aeb986be7f01943239d65cac2ca3283d423e71eaead69"
         },
         {
@@ -2846,14 +2846,14 @@
       "citations": [
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 289,
-          "end": 291,
+          "start": 291,
+          "end": 293,
           "excerpt_sha256": "c27e4e3daea9a47464a4170f54448f3edee0012a2f506ee600dcea4e1f1b19e8"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 295,
-          "end": 302,
+          "start": 297,
+          "end": 304,
           "excerpt_sha256": "8aeb86a89be551671a4419d232db2eee3b130d7952ae48829a551d83756d622b"
         },
         {
@@ -2889,14 +2889,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 261,
-          "end": 262,
+          "start": 263,
+          "end": 264,
           "excerpt_sha256": "430baabf1dd80ebb0283d3dbb00b13b18edee0dc19c39bcdb7675b541dd244e9"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 308,
-          "end": 310,
+          "start": 310,
+          "end": 312,
           "excerpt_sha256": "1486e7300bb2d28e6a1a18aae45b5ce66112ab043c01f2b0287f7e23e1b4d2a5"
         },
         {
@@ -2927,14 +2927,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 265,
-          "end": 265,
+          "start": 267,
+          "end": 267,
           "excerpt_sha256": "2d42e4fb2ba0c0e68941be721aa335ffc0795ed81e8dbbb9b551df4a7e676549"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 396,
-          "end": 398,
+          "start": 398,
+          "end": 400,
           "excerpt_sha256": "4c058efca38d14f9f558b5d137929f556517f0afe6c6f85079f877337cc2f193"
         },
         {
@@ -2966,14 +2966,14 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 390,
-          "end": 392,
+          "start": 392,
+          "end": 394,
           "excerpt_sha256": "2389fac7b4731cca84f3c3d0b07117acedf3000f2019d862cd326a23404cb545"
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 400,
-          "end": 402,
+          "start": 402,
+          "end": 404,
           "excerpt_sha256": "c2485e07ee4ee468a0c8b542112f851e1320823dbe7fc5ed3314c1dfff576ade"
         },
         {
@@ -3133,8 +3133,8 @@
       "citations": [
         {
           "path": "docs/delivery-store.md",
-          "start": 42,
-          "end": 44,
+          "start": 61,
+          "end": 63,
           "excerpt_sha256": "d7eb81ac53e134d23e4398438860584c8e031951f6137ac54dd377a26bbaf41b"
         }
       ]
@@ -3191,14 +3191,14 @@
       "citations": [
         {
           "path": "docs/delivery-store.md",
-          "start": 36,
-          "end": 38,
+          "start": 55,
+          "end": 57,
           "excerpt_sha256": "b2988fed1cd4e04bdaa0eeec9d955c54d7903b4615023cab59d7ffc441c6fe2d"
         },
         {
           "path": "docs/delivery-store.md",
-          "start": 62,
-          "end": 62,
+          "start": 81,
+          "end": 81,
           "excerpt_sha256": "414a0b0ebb00e1e012205783348ab27899f8f1e950fc46bd02ef27183a572bba"
         }
       ]
@@ -3222,8 +3222,8 @@
         },
         {
           "path": "docs/hab-messaging-spec.md",
-          "start": 550,
-          "end": 550,
+          "start": 552,
+          "end": 552,
           "excerpt_sha256": "e3ebd5e5f0569550960ffdd5f3c2f69cffbb089d6d01245994b55ebc02a4ae34"
         },
         {
@@ -3248,8 +3248,8 @@
       "citations": [
         {
           "path": "docs/delivery-store.md",
-          "start": 32,
-          "end": 32,
+          "start": 51,
+          "end": 51,
           "excerpt_sha256": "acfc59c0dc59049d85fbca09e8c434d3a9bdbf94a5fc0bcfcc78f395bea9605c"
         },
         {

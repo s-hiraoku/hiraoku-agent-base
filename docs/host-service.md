@@ -166,6 +166,40 @@ audience must equal this URL.
 longer than `timeout_ms`: for its wait plus a fresh `timeout_ms` to read. At most
 `max_active_requests - 1` calls (at least one) wait at once; others answer at once.
 
+## Files (ADR-041)
+
+host の設定に `files` 節を足すと、小さいファイルを受け付けます。節がなければファイルは受け付けません。
+ツールの使い方と上限は[共通 MCP 接続](common-mcp-connection.md#ファイルを送る受け取るfiles-がある-host-だけ)、保存と削除は[配送ストア](delivery-store.md#files-adr-041)にあります。
+
+```json
+{
+  "files": { "accept": ["受け取る宛先の agent_id"] }
+}
+```
+
+- `accept` には宛先の不変の `agent_id` を並べます（最大 256 件）。`hab:admin status` の `addresses` で確かめられます。
+- 並んでいない宛先は `refuse` です。宛先ごとの `files`（`accept` / `refuse`）は `hab:admin status` に出ます。`refuse` の宛先へのファイル付き送信は `files_not_accepted` で拒否し、ファイルのないメッセージは今までどおり届きます。
+- 製品の受け取り方を[実機で確かめて](connections/agent-setup.md#ファイルの受け取りはまだ実機で確かめていません)から `accept` に入れます。
+- `http.max_request_bytes` と `http.max_response_bytes` は、どちらも `6291456 + limits.envelope_bytes` 以上にします（`envelope_bytes` が 32768 なら 6324224）。[設定例](../config/host-service.example.json)の 65536 と 131072 では足りません。
+- `audit_max_bytes` は 512 以上にします。
+- 条件を満たさないと、起動は `reason=config_invalid fields=…` で拒否されます。
+- `timeout_ms` は起動時には検査しません。大きい送受信が時間内に終わるかは、使う経路で確かめます。
+
+監査には、受け付けたファイル（`file_sent`）と `hab_file` で渡すファイル（`file_read`）の大きさ、種類、SHA-256 を書きます。名前と中身は書きません。
+
+### store の版と戻し方
+
+`files` のある設定で起動すると、`delivery.sqlite` に `delivery_files` を足し、store の版を 1 から 2 に上げます（新しい store も版 2 になります）。
+後から `files` 節を消しても版は 2 のままです。ファイル対応より前の版の host は table の一覧が一致しないため、版 2 の store を開けず `unknown_journal_schema` で起動を拒否します。版の番号を書き換えて開いてはいけません。
+
+`files` を足す前に、次の順で backup を取ります。
+
+1. host を止める。
+2. state ディレクトリ全体の backup を取る（[Back up and restore](delivery-store.md#back-up-and-restore)）。
+3. 設定に `files` を足し、`http` の上限を上げて起動する。
+
+前の版に戻すときは、host を止め、同じ節の手順でその backup 一式を復元し、元の設定と版で起動します。backup より後に受け付けたメッセージは復元されません。再開を待つ時間と照合の手順も、同じ節に従います。
+
 ## Dots and Hermes are separate connection gates
 
 A successful CLI start/401 check is local host infrastructure evidence, not an

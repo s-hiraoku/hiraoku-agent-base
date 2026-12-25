@@ -27,6 +27,25 @@ HAB keeps the original one-hour absolute deadline. Admission, status, poll and m
 
 Expired records are retained for 30 days after their deadline. ACK records are retained for the ACK retry horizon plus 30 days. The host's maintenance timer (`delivery.maintenance`, default every 60 s, at most 100 records) collects records past retention. Only replay-bound `rm1` IDs are collected, because their encoded deadline makes a collected ID permanently unadmittable. Other IDs are safety-held and never take a batch slot. Body release does not erase receiver copies, filesystem snapshots, backups or every physical SSD block.
 
+## Files (ADR-041)
+
+When the host config has a [`files`](host-service.md#files-adr-041) section, the store adds the `delivery_files` table and moves from version 1 to version 2. Each row is keyed by sender, message ID and position and holds the name, media type, size, SHA-256 and content. The message body keeps the file's description, not its content. Body and files commit in one transaction, so a refused file leaves nothing behind. A version 2 store stays version 2 when `files` is removed, and a build without file support cannot open it (`unknown_journal_schema`).
+
+File capacity is counted apart from the body limits. Exceeding either limit refuses the submission with `capacity_exceeded`:
+
+| Limit | Bytes | Counts |
+| --- | --- | --- |
+| Unread files per recipient | 16 MiB | Files of `pending`, `leased` and `quarantined` messages |
+| All stored files | 256 MiB | Every file whose content is still held, including read messages |
+
+Content, name and media type are cleared whenever the message body is released:
+
+- at `hab_ack` in the delivery catalog, at once;
+- 7 days after `hab_inbox` marked the message read;
+- at the message deadline if it is still unread, leased or quarantined (`hab_send` and `hab_reply` set 7 days).
+
+Overdue bodies are released by the next store operation or maintenance cycle. Size and SHA-256 stay with the minimal record and are deleted when that record is purged (the retention above). `secure_delete=ON` applies to the live file only: backups keep the files they copied for as long as the backup is kept, and `delivery.sqlite` backups grow with stored files.
+
 ## Delivery audit
 
 `delivery_audit` records `accepted`, `leased`, `requeued`, `quarantined`, `expired` and `acked` with sender, message ID and time only, never a body or token. Each event is inserted in the same transaction as its state change, so an audit failure rolls back that admission, lease or ACK, including its capacity use. `delivery_maintenance_totals` counts expired and purged records; if its row is missing, maintenance fails closed with `maintenance_state_unavailable`. Purging a record also removes its audit events.
