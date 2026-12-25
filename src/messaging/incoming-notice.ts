@@ -94,6 +94,8 @@ export interface IncomingPresentation {
   body_untrusted: true;
   body_note: string;
   hidden_data_parts: number;
+  /** Number of attached files (ADR-041); absent when there are none. */
+  file_count?: number;
 }
 
 export function incomingPresentation(
@@ -113,6 +115,7 @@ export function incomingPresentation(
     body_untrusted: true,
     body_note: BODY_NOTE,
     hidden_data_parts: input.data_parts ?? 0,
+    ...(input.files ? { file_count: input.files } : {}),
   };
 }
 

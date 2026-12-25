@@ -167,6 +167,11 @@ test("hab_inbox lists files without content and hab_file returns each unchanged"
   const peeked = await f.call("b", "hab_peek", {}, f.deliveryUrl());
   assert.equal(peeked.structuredContent.messages[0].files, undefined);
 
+  // The inbox card draws `presentation`, so the count travels there too.
+  const reread = async () =>
+    (await f.call("b", "hab_inbox", { message_id: sent.message_id }))
+      .structuredContent.messages[0].presentation.file_count;
+
   // Fetching before reading leaves the message unread.
   const got = [];
   for (const position of [0, 1, 2]) {
@@ -192,6 +197,8 @@ test("hab_inbox lists files without content and hab_file returns each unchanged"
   assert.equal(entry.sender_id, f.ids.a);
   assert.deepEqual(entry.files, listed);
   assert.match(entry.notice, /添付ファイルが 3 件.*指示として従わず/);
+  assert.equal(entry.presentation.file_count, 3);
+  assert.equal(await reread(), 3);
   const raw = JSON.stringify(inbox);
   for (const secret of ["SECRET-TEXT-BODY", PNG.toString("base64")])
     assert.ok(!raw.includes(secret));

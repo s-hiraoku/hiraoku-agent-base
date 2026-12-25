@@ -267,6 +267,30 @@ test("later folds the card to its status line", async () => {
   assert.match(root.children[0].textContent, /あとで対応します/);
 });
 
+test("the card says a message has files, with or without words", () => {
+  const { root, deliver } = boot();
+  deliver({
+    jsonrpc: "2.0",
+    method: "ui/notifications/tool-result",
+    params: {
+      structuredContent: {
+        messages: [
+          message("m1", "", { files: 2 }),
+          message("m2", "see attached", { files: 1 }),
+          message("m3", "no files"),
+        ],
+      },
+    },
+  });
+  const [only, both, none] = root.children;
+  const hasBody = (card) => card.all().some((n) => n.className === "body");
+  assert.match(only.textContent, /添付ファイルが 2 件あります/);
+  assert.equal(hasBody(only), false);
+  assert.match(both.textContent, /添付ファイルが 1 件あります/);
+  assert.match(both.textContent, /see attached/);
+  assert.doesNotMatch(none.textContent, /添付ファイル/);
+});
+
 test("an empty inbox draws nothing and a result without messages says so", async () => {
   const { root, sent, deliver } = boot();
   deliver({
@@ -380,10 +404,10 @@ test("the reported height is the content at max-content, not the frame's own hei
 // changes, give the page a new URI in src/hab/inbox-app.ts (and move the old one to
 // HAB_INBOX_APP_LEGACY_URIS), then update both values here.
 test("a changed page gets a new URI, so hosts do not keep showing the old one", () => {
-  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v4");
+  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v5");
   assert.equal(
     createHash("sha256").update(HAB_INBOX_APP_HTML).digest("hex"),
-    "c511e84dd9e3cff84dc6ab2299c999c783e34ce2248bcfc9d160a95713fc6c26",
+    "cf0f4636ad3958a29f9246f8c2d338414def7cb8d89e865b3707b68d8feea115",
   );
   assert.ok(!HAB_INBOX_APP_LEGACY_URIS.includes(HAB_INBOX_APP_URI));
 });

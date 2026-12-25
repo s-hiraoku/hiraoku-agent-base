@@ -24,15 +24,17 @@
  * Versioned like a cache key: hosts such as claude.ai and Claude Duet keep the page they
  * first read for a URI, so any change to the page gets a new URI. v2: the ambient look and
  * the copy fallback (PR #295) never reached hosts that had cached v1. v3: the
- * model-context fallback. v4: only new mail becomes a card (issue #333).
+ * model-context fallback. v4: only new mail becomes a card (issue #333). v5: the card says
+ * how many files are attached (ADR-041).
  * test/hab-inbox-app.test.js pins the page's hash to the URI.
  */
-export const HAB_INBOX_APP_URI = "ui://hab/inbox-v4";
+export const HAB_INBOX_APP_URI = "ui://hab/inbox-v5";
 /** Earlier URIs still answer with the current page, for a host holding an old tool list. */
 export const HAB_INBOX_APP_LEGACY_URIS = Object.freeze([
   "ui://hab/inbox-v1",
   "ui://hab/inbox-v2",
   "ui://hab/inbox-v3",
+  "ui://hab/inbox-v4",
 ]);
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -114,7 +116,10 @@ function card(message) {
   }
   const body = el("div", "body", typeof message.text === "string" ? message.text : "");
   body.setAttribute("aria-label", "受信内容");
-  article.append(body);
+  // A message of files alone has no words, so no empty quotation is drawn for it.
+  if (body.textContent || !(p && p.file_count)) article.append(body);
+  if (p && p.file_count > 0)
+    article.append(el("div", "meta", "添付ファイルが " + p.file_count + " 件あります"));
   if (p && p.hidden_data_parts > 0)
     article.append(el("div", "meta", "表示していない構造化データが " + p.hidden_data_parts + " 件あります"));
   const status = el("div", "status");
