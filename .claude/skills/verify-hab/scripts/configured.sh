@@ -5,6 +5,8 @@
 # Usage: configured.sh <run-dir> start [port]   -> instance/state.json usable by mcp.sh/new-message.sh
 #        HAB_VERIFY_GROUPS=1 configured.sh <run-dir> start -> adds an unconnected spare credential "c"
 #          (state.agents.c.connection_id) for group reconnects; every connection uses a group anyway
+#        HAB_VERIFY_FILES=1 configured.sh <run-dir> start  -> merges config/host-files.example.json and lets only "b"
+#          accept files (restarts the host once, after connect has made the agent ids)
 #        configured.sh <run-dir> admin <args...> -> runs hab:admin with this run's config
 #        configured.sh <run-dir> restart         -> SIGTERM the host only, start it again on the same config and state
 #        configured.sh <run-dir> stop            -> SIGTERM the host this run started (by pid + cmdline)
@@ -34,8 +36,8 @@ start)
   mkdir -p -m 700 "$inst" "$inst/state" "$inst/audit" "$run/evidence"
   freeport() { node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
   port=${3:-$(freeport)}
-  node - "$repo" "$inst" "$port" "${HAB_VERIFY_GROUPS:-}" <<'JS'
-const fs = require("fs"), c = require("crypto"), [repo, inst, port, groups] = process.argv.slice(2);
+  node - "$repo" "$inst" "$port" "${HAB_VERIFY_GROUPS:-}" "${HAB_VERIFY_FILES:-}" <<'JS'
+const fs = require("fs"), c = require("crypto"), [repo, inst, port, groups, files] = process.argv.slice(2);
 const w = (p, o) => fs.writeFileSync(`${inst}/${p}`, JSON.stringify(o), { mode: 0o600 });
 const cfg = JSON.parse(fs.readFileSync(`${repo}/config/host-service.example.json`, "utf8"));
 Object.assign(cfg, { directory: `${inst}/state`, port: Number(port), keys_file: `${inst}/keys.local.json`,
@@ -43,6 +45,12 @@ Object.assign(cfg, { directory: `${inst}/state`, port: Number(port), keys_file: 
 w("state/volume.local.json", { version: 1, volume_id: "verify-hab-volume" });
 cfg.delivery.volume = { identity_file: `${inst}/state/volume.local.json`, expected_id: "verify-hab-volume",
   expected_device: fs.lstatSync(`${inst}/state`).dev };
+if (files === "1") {
+  const example = JSON.parse(fs.readFileSync(`${repo}/config/host-files.example.json`, "utf8"));
+  // Agent ids exist only after connect, so nobody accepts files until then.
+  cfg.files = { accept: [] };
+  Object.assign(cfg.http, example.http);
+}
 w("service.local.json", cfg);
 w("keys.local.json", { version: 1, registry_fingerprint_key: c.randomBytes(32).toString("hex"),
   delivery_fingerprint_key: c.randomBytes(32).toString("hex") });
@@ -74,6 +82,13 @@ JS
     state=$(jq --arg k "$k" --arg t "$(jq -r --arg k "$k" '.tokens[$k]' "$pend")" --arg c "verify-$k-$now" \
       '.agents[$k]={token:$t,connection_id:$c}' <<<"$state")
   done
+  if [ "${HAB_VERIFY_FILES:-}" = 1 ]; then
+    host_stop
+    accepted=$(jq --arg id "$(jq -r .agents.b.agent_id <<<"$state")" '.files.accept=[$id]' "$cfg")
+    (umask 077; printf '%s\n' "$accepted" > "$cfg")
+    host_start || exit 1
+    state=$(jq --arg pid "$(cat "$inst/host.pid")" '.pid=($pid|tonumber)' <<<"$state")
+  fi
   rm -f "$pend"; (umask 077; printf '%s\n' "$state" > "$inst/state.json")
   echo "CONFIGURED_READY $url" ;;
 admin) shift 2; cd "$repo" && node scripts/hab-admin.ts --config "$cfg" "$@" ;;

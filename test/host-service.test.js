@@ -355,6 +355,23 @@ test("example host config enables the per-sender capacity policy", () => {
   );
   assert.ok(queue.agent_capacity.max_pending_per_sender < queue.max_pending);
 });
+test("the files example adds a valid `files` setting to the example host config", async (t) => {
+  const load = (name) =>
+    JSON.parse(readFileSync(resolve(`config/${name}.example.json`), "utf8"));
+  const f = await fixture(t);
+  const base = load("host-service");
+  const example = load("host-files");
+  f.config.limits = base.limits;
+  f.config.files = example.files;
+  f.config.http = base.http;
+  f.write("service.local.json", f.config);
+  assert.throws(() => readHostConfig(f.configPath), {
+    fields: ["http.max_request_bytes", "http.max_response_bytes"],
+  });
+  f.config.http = { ...base.http, ...example.http };
+  f.write("service.local.json", f.config);
+  assert.deepEqual(readHostConfig(f.configPath).config.files, example.files);
+});
 test("CLI requires explicit config and prints no config contents", async () => {
   const child = spawn(process.execPath, [cli], {
     stdio: ["ignore", "pipe", "pipe"],
