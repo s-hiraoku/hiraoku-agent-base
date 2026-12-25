@@ -387,9 +387,9 @@ function envelope(fields: {
   };
 }
 /**
- * The message's file parts, with size and SHA-256 computed from the content. Only the count
- * and size limits are refused here, to say which file and how large it may be; the message
- * contract checks names, types and content.
+ * The message's file parts, with size and SHA-256 computed from the content. Only the count,
+ * the size limits and non-canonical base64 are refused here; the message contract checks
+ * names, types and content.
  */
 function fileParts(input: z.infer<typeof files> = []): FilePart[] {
   const { count, total_bytes } = HOST_FILE_LIMITS;
@@ -407,15 +407,24 @@ function fileParts(input: z.infer<typeof files> = []): FilePart[] {
         ? Buffer.from(text, "utf8")
         : Buffer.from(base64!, "base64");
     const max = maxFileBytes(media_type, HOST_FILE_LIMITS);
-    if (max !== undefined && data.byteLength > max)
-      throw new MessagingError("file_too_large", {
-        details: { field: `files.${index}`, max_bytes: max },
-      });
-    total += data.byteLength;
-    if (total > total_bytes)
-      throw new MessagingError("file_too_large", {
-        details: { field: "files", max_total_bytes: total_bytes },
-      });
+    // An unsupported type has no limit and is not counted: the contract refuses the type.
+    if (max !== undefined) {
+      // Before the sizes: the contract caps the encoded length first, so it would answer
+      // wrapped base64 with `capacity_exceeded`.
+      if (base64 !== undefined && data.toString("base64") !== base64)
+        throw new MessagingError("invalid_file_content", {
+          details: { field: `files.${index}` },
+        });
+      if (data.byteLength > max)
+        throw new MessagingError("file_too_large", {
+          details: { field: `files.${index}`, max_bytes: max },
+        });
+      total += data.byteLength;
+      if (total > total_bytes)
+        throw new MessagingError("file_too_large", {
+          details: { field: "files", max_total_bytes: total_bytes },
+        });
+    }
     return {
       type: "file",
       name,

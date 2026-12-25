@@ -33,7 +33,11 @@ export interface AuditSink {
     category: AuditCategory,
     correlation: string,
     reason?: string,
-    /** Only with `file_read` (handed out) and `file_sent` (accepted). */
+    /**
+     * Only with `file_read` (handed out) and `file_sent` (accepted). `file_sent` is written
+     * for each file of every successful hab_send or hab_reply, so a `request_id` retry that
+     * gets the stored receipt writes it again: the lines do not count accepted messages.
+     */
     file?: AuditFile,
   ): void | Promise<void>;
   check?(): void;

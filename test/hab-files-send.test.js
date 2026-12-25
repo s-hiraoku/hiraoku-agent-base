@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { habAgentDescriptions } from "../src/hab/agent-tools.ts";
+import { LocalAudit } from "../src/local-audit.ts";
+import { HOST_FILE_LIMITS } from "../src/messaging/contract.ts";
 import { setup } from "./hab-files-fixtures.js";
 
 // Sending files over the agent MCP (ADR-041): hab_send and hab_reply take `files`.
@@ -170,6 +172,47 @@ test("refusals say what to change, send nothing and audit no file", async (t) =>
   assert.deepEqual(sentLines(f), []);
   assert.ok(!audit(f).includes("secret-name"));
   assert.ok(!audit(f).includes("SECRET"));
+});
+
+test("wrapped base64 and a large unsupported type are refused for their own cause", async (t) => {
+  const f = await setup(t);
+  const png = binary("a.png", "image/png", padded(PNG_HEAD, 1040000));
+  const wrapped = { ...png, base64: png.base64.replace(/.{76}/g, "$&\n") };
+  const zip = binary(
+    "a.zip",
+    "application/zip",
+    Buffer.alloc(HOST_FILE_LIMITS.total_bytes + 1),
+  );
+  for (const [file, code] of [
+    [wrapped, "invalid_file_content"],
+    [zip, "unsupported_file_type"],
+  ]) {
+    const result = await send(f, "a", "b", [file]);
+    assert.equal(result.structuredContent.error, code);
+  }
+  assert.deepEqual(sentLines(f), []);
+});
+
+test("a failed file audit keeps the receipt and says not to send again", async (t) => {
+  const f = await setup(t, { accept: ["a", "b"] });
+  const record = LocalAudit.prototype.record;
+  t.mock.method(LocalAudit.prototype, "record", function (...args) {
+    if (args[0] === "file_sent") throw new Error("Audit unavailable");
+    return record.apply(this, args);
+  });
+  const file = text("a.txt", "x");
+  const sent = ok(await send(f, "a", "b", [file]));
+  const reply = ok(
+    await f.call("b", "hab_reply", {
+      message_id: sent.message_id,
+      text: "back",
+      files: [file],
+    }),
+  );
+  for (const result of [sent, reply])
+    assert.match(result.audit_warning, /do not send it again/);
+  await assertReceived(f, "b", "a", sent.message_id, [file]);
+  assert.ok(!audit(f).includes("tool_error"));
 });
 
 test("only a host with `files` takes `files` on hab_send and hab_reply", async (t) => {

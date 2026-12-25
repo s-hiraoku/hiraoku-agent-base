@@ -228,6 +228,21 @@ test("`files` needs HTTP limits that hold a full message", async (t) => {
   assert.equal(readHostConfig(f.configPath).config.files, undefined);
 });
 
+test("`files` needs an audit size that holds a file record", async (t) => {
+  const f = await setup(t);
+  f.config.files = { accept: [] };
+  f.config.audit_max_bytes = 511;
+  f.save();
+  await assert.rejects(startHost(f.configPath), {
+    reason: "config_invalid",
+    fields: ["audit_max_bytes"],
+  });
+  // Without the section the same size is accepted.
+  delete f.config.files;
+  f.save();
+  assert.equal(readHostConfig(f.configPath).config.files, undefined);
+});
+
 test("the minimum HTTP limit holds the largest escaped text files", () => {
   const text = "\u0001".repeat(HOST_FILE_LIMITS.text_file_bytes);
   const full = {

@@ -608,10 +608,16 @@ function createAgentServer(
             return wait ? wait.annotate(output) : output;
           },
           wait?.again ??
-            // After acceptance: a failed audit line is reported, so the caller checks.
-            (async () => {
-              for (const file of sentFiles)
-                await gate?.file?.(file, "file_sent");
+            // After acceptance: a failed audit line keeps the receipt and says so, because
+            // an error would invite a second send of an accepted message.
+            (async (_verified, output) => {
+              try {
+                for (const file of sentFiles)
+                  await gate?.file?.(file, "file_sent");
+              } catch {
+                output.audit_warning =
+                  "The message was accepted; do not send it again. Writing the file audit record failed, so tell the HAB operator.";
+              }
               return false;
             }),
         );

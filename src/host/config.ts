@@ -128,8 +128,17 @@ const hostSchema = z.strictObject({
  * With `files`, one HTTP body must hold the files of a full message as serialized, plus its
  * envelope. JSON writes a control character in six bytes, so text files can outgrow base64.
  */
-const schema = hostSchema.superRefine(({ files, limits, http }, context) => {
+/** Above the longest `file_read` or `file_sent` audit line, which is about 300 bytes. */
+const MINIMUM_FILE_AUDIT_BYTES = 512;
+const schema = hostSchema.superRefine((config, context) => {
+  const { files, limits, http } = config;
   if (!files) return;
+  if (config.audit_max_bytes < MINIMUM_FILE_AUDIT_BYTES)
+    context.addIssue({
+      code: "custom",
+      path: ["audit_max_bytes"],
+      message: "too small for files",
+    });
   const { count, text_file_bytes, total_bytes } = HOST_FILE_LIMITS;
   const needed =
     Math.max(
