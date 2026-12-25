@@ -24,6 +24,7 @@ export const CATEGORIES = [
   "tool_succeeded",
   "tool_error",
   "file_read",
+  "file_sent",
   "transport_error",
   "anomaly",
   "aggregate",
@@ -83,7 +84,8 @@ export class LocalAudit implements Audit {
     if (
       !CATEGORIES.includes(category) ||
       !/^[a-f0-9-]{36}$/.test(correlation) ||
-      (category === "file_read") !== (file !== undefined) ||
+      (category === "file_read" || category === "file_sent") !==
+        (file !== undefined) ||
       (file !== undefined &&
         (!Number.isSafeInteger(file.size) ||
           file.size < 0 ||
