@@ -106,6 +106,11 @@ export async function executeDeliveryMcpOperation(
     context: unknown,
     output: Record<string, unknown>,
   ) => Promise<boolean>,
+  /**
+   * Optional: asked when the success audit line cannot be written. True returns the
+   * result anyway, for work already committed that the caller must not repeat.
+   */
+  keep?: (output: Record<string, unknown>) => boolean,
 ) {
   let finish:
     ((success: boolean, reason?: string) => Promise<void>) | undefined;
@@ -131,7 +136,11 @@ export async function executeDeliveryMcpOperation(
     };
     let output = run();
     while (again && (await again(context, output))) output = run();
-    await finish?.(true);
+    try {
+      await finish?.(true);
+    } catch (error) {
+      if (!keep?.(output)) throw error;
+    }
     gate?.check();
     return {
       content: [{ type: "text" as const, text: JSON.stringify(output) }],

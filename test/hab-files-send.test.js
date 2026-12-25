@@ -193,27 +193,42 @@ test("wrapped base64 and a large unsupported type are refused for their own caus
   assert.deepEqual(sentLines(f), []);
 });
 
-test("a failed file audit keeps the receipt and says not to send again", async (t) => {
-  const f = await setup(t, { accept: ["a", "b"] });
-  const record = LocalAudit.prototype.record;
-  t.mock.method(LocalAudit.prototype, "record", function (...args) {
-    if (args[0] === "file_sent") throw new Error("Audit unavailable");
-    return record.apply(this, args);
-  });
-  const file = text("a.txt", "x");
-  const sent = ok(await send(f, "a", "b", [file]));
-  const reply = ok(
-    await f.call("b", "hab_reply", {
+for (const first of ["file_sent", "tool_succeeded"])
+  test(`an audit sink broken from ${first} on keeps the receipt and says not to send again`, async (t) => {
+    const f = await setup(t, { accept: ["a", "b"] });
+    const record = LocalAudit.prototype.record;
+    let broken = false;
+    const mock = t.mock.method(
+      LocalAudit.prototype,
+      "record",
+      function (...args) {
+        broken ||= args[0] === first;
+        if (broken) throw new Error("Audit unavailable");
+        return record.apply(this, args);
+      },
+    );
+    // The sink works again for the next request, then breaks at the same point.
+    const call = async (...args) => {
+      broken = false;
+      const result = ok(await f.call(...args));
+      assert.ok(broken, "the sink broke during the call");
+      assert.match(result.audit_warning, /do not send it again/);
+      return result;
+    };
+    const file = text("a.txt", "x");
+    const sent = await call("a", "hab_send", {
+      to: "b@b.hab",
+      text: "see the files",
+      files: [file],
+    });
+    await call("b", "hab_reply", {
       message_id: sent.message_id,
       text: "back",
       files: [file],
-    }),
-  );
-  for (const result of [sent, reply])
-    assert.match(result.audit_warning, /do not send it again/);
-  await assertReceived(f, "b", "a", sent.message_id, [file]);
-  assert.ok(!audit(f).includes("tool_error"));
-});
+    });
+    mock.mock.restore();
+    await assertReceived(f, "b", "a", sent.message_id, [file]);
+  });
 
 test("only a host with `files` takes `files` on hab_send and hab_reply", async (t) => {
   const plain = await setup(t, { files: false });
