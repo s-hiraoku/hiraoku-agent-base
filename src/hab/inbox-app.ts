@@ -34,13 +34,22 @@ export const HAB_INBOX_APP_LEGACY_URIS = Object.freeze([
   "ui://hab/inbox-v2",
   "ui://hab/inbox-v3",
 ]);
+/**
+ * A host with `files` (ADR-041) serves its own page, whose card says how many files are
+ * attached. It has its own URI series, so a host without `files` keeps the tool list and
+ * page it had, and the two pages never claim the same URI.
+ */
+export const HAB_INBOX_FILES_APP_URI = "ui://hab/inbox-files-v1";
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
 /** `_meta` for hab_inbox: the standard key and ChatGPT's older alias. */
-export const habInboxAppToolMeta = Object.freeze({
-  ui: Object.freeze({ resourceUri: HAB_INBOX_APP_URI }),
-  "openai/outputTemplate": HAB_INBOX_APP_URI,
-});
+const toolMeta = (uri: string) =>
+  Object.freeze({
+    ui: Object.freeze({ resourceUri: uri }),
+    "openai/outputTemplate": uri,
+  });
+export const habInboxAppToolMeta = toolMeta(HAB_INBOX_APP_URI);
+export const habInboxFilesAppToolMeta = toolMeta(HAB_INBOX_FILES_APP_URI);
 
 /** `_meta` for the resource: no network at all, and the card draws its own border. */
 export const habInboxAppResourceMeta = Object.freeze({
@@ -289,8 +298,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color 120ms ease, opacity 120ms ease; } }
 `;
 
-/** The whole page, as served by resources/read. */
-export const HAB_INBOX_APP_HTML = `<!doctype html>
+const page = (code: string) => `<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -300,7 +308,21 @@ export const HAB_INBOX_APP_HTML = `<!doctype html>
 </head>
 <body>
 <main id="root" aria-live="polite"></main>
-<script>${script}</script>
+<script>${code}</script>
 </body>
 </html>
 `;
+
+// A message of files alone has no words, so no empty quotation is drawn for it.
+const filesScript = script.replace(
+  "  article.append(body);\n",
+  `  if (body.textContent || !(p && p.file_count)) article.append(body);
+  if (p && p.file_count > 0)
+    article.append(el("div", "meta", "添付ファイルが " + p.file_count + " 件あります"));
+`,
+);
+
+/** The whole page, as served by resources/read. */
+export const HAB_INBOX_APP_HTML = page(script);
+/** The page of a host with `files`. */
+export const HAB_INBOX_FILES_APP_HTML = page(filesScript);

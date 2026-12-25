@@ -66,6 +66,19 @@ export class HabDeliveryService implements DeliveryService, HabDirectory {
       this.#backend.ackWithAuthorization(context, input, authorization),
     );
   }
+  /** Whether the host has a `files` section (ADR-041). */
+  get filesEnabled() {
+    return this.#backend.filesEnabled;
+  }
+  /** One file of a received message, read under `poll`; it stays unread. */
+  file(
+    context: unknown,
+    input: { sender_id: string; message_id: string; position: number },
+  ) {
+    return this.#run(context, "poll", (authorization) =>
+      this.#backend.readFileWithAuthorization(context, input, authorization),
+    );
+  }
   /** Reads the caller's host inbox under `poll`. Ordinary inbox reads ACK unread messages. */
   inbox(
     context: unknown,

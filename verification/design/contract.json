@@ -1115,10 +1115,10 @@
     },
     {
       "path": "docs/receiver/per-agent-display.md",
-      "sha256": "5bf5104f6f83286c0cf5ac65405eb47e70daab4b10cfb5d5993c84bb64cb14fc",
+      "sha256": "37fc10af0199525bae9d7d98e555e5f4e25c79217e12f592071f362b23d7a88b",
       "role": "normative",
       "review": "reviewed",
-      "summary": "ADR-026 per-agent received-mail display: the version-1 presentation fields (body stays in text), which adapter draws what (Hermes Desktop plugin fields with display fallback, Claude Code status line gist, MCP Apps card ui://hab/inbox-v1 for claude.ai/ChatGPT/Gemini app, text notice for Codex/Antigravity CLI/Gemini CLI, Grok Bot/Antigravity unverified), MCP Apps resource rules and the safety rules (framed model text, body_untrusted, text-only rendering, no free text in channel attributes). 2026-11-21: claude.ai での実機結果と、Claude Code 型の会話では描かれないことを追記。 2026-11-22: ChatGPT（Dots）は Refresh 後に部品を読んだがカードが出なかった結果と、読み込み中表示・initialized の送信・window.openai.toolOutput からの描画、Refresh の確認方法を追記。 2026-12-17 (issue #333): the inbox card is ui://hab/inbox-v4 and draws only new mail; rereads and an empty inbox draw nothing."
+      "summary": "ADR-026 per-agent received-mail display: the version-1 presentation fields (body stays in text), which adapter draws what (Hermes Desktop plugin fields with display fallback, Claude Code status line gist, MCP Apps card ui://hab/inbox-v1 for claude.ai/ChatGPT/Gemini app, text notice for Codex/Antigravity CLI/Gemini CLI, Grok Bot/Antigravity unverified), MCP Apps resource rules and the safety rules (framed model text, body_untrusted, text-only rendering, no free text in channel attributes). 2026-11-21: claude.ai での実機結果と、Claude Code 型の会話では描かれないことを追記。 2026-11-22: ChatGPT（Dots）は Refresh 後に部品を読んだがカードが出なかった結果と、読み込み中表示・initialized の送信・window.openai.toolOutput からの描画、Refresh の確認方法を追記。 2026-12-17 (issue #333): the inbox card is ui://hab/inbox-v4 and draws only new mail; rereads and an empty inbox draw nothing. 2026-12-25: ADR-026 の受信表示に添付の件数（file_count）を加え、受信カードの URI を inbox-v5 にした 2026-12-25: 添付の件数を出すカードは files がある host だけの別 URI にした（PR #387 のレビュー対応）"
     },
     {
       "path": "docs/receiver/private-recipient-http.md",

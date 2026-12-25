@@ -66,7 +66,10 @@ export class HabHttpGateway extends McpHttpGateway {
         };
   }
   protected override get toolSchemas() {
-    const schemas = habCatalogSchemas(this.catalog);
+    const schemas = habCatalogSchemas(
+      this.catalog,
+      this.#hab.filesEnabled === true,
+    );
     return this.#hab.discoveryEnabled === true
       ? { ...schemas, hab_discover: habDiscoverySchema }
       : schemas;
@@ -81,7 +84,12 @@ export class HabHttpGateway extends McpHttpGateway {
     tool: string,
     input: unknown,
   ) {
-    if (!Object.hasOwn(habCatalogSchemas(this.catalog), tool))
+    if (
+      !Object.hasOwn(
+        habCatalogSchemas(this.catalog, this.#hab.filesEnabled === true),
+        tool,
+      )
+    )
       return super.writerContext(context, tool, input);
     try {
       return prepareHabInvocation(this.#hab, context, tool, input, this.catalog)

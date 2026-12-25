@@ -7,6 +7,7 @@ import type {
   Receipt,
   Delivery,
   AckReceipt,
+  InboxFile,
   InboxHistoryCursor,
   InboxMessage,
   ReceivedMessage,
@@ -175,13 +176,31 @@ type ResolvedOptions = Required<
  * handoff_prompt), once in structuredContent and once more as an escaped JSON string in
  * `content`, plus fixed fields.
  */
-function inboxResponseCost(message: Submission): number {
+function inboxResponseCost(message: Submission, withFiles: boolean): number {
   const text = message.body.parts
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n\n");
   const once = Buffer.byteLength(JSON.stringify(text));
   const twice = Buffer.byteLength(JSON.stringify(JSON.stringify(text)));
-  return 3 * once + 3 * twice + 4096;
+  // The file list goes once in structuredContent and once escaped in `content`.
+  const files = withFiles ? fileList(message) : [];
+  const list = files.length ? JSON.stringify(files) : "";
+  const listed = list
+    ? Buffer.byteLength(list) + Buffer.byteLength(JSON.stringify(list))
+    : 0;
+  return 3 * once + 3 * twice + listed + 4096;
+}
+/** The message's files without their content, numbered as `hab_file` takes them. */
+function fileList(message: Submission): InboxFile[] {
+  return message.body.parts
+    .filter((part) => part.type === "file")
+    .map(({ name, media_type, size, sha256 }, position) => ({
+      position,
+      name,
+      media_type,
+      size,
+      sha256,
+    }));
 }
 export class SqliteDelivery {
   readonly #db: DatabaseSync;
@@ -1064,7 +1083,7 @@ export class SqliteDelivery {
       // since a single message is bounded by the contract's text limit.
       const fits = (message: Submission) => {
         if (options.max_bytes === undefined) return true;
-        const cost = inboxResponseCost(message);
+        const cost = inboxResponseCost(message, this.filesEnabled);
         if (out.length > 0 && spent + cost > options.max_bytes) return false;
         spent += cost;
         return true;
@@ -1133,6 +1152,14 @@ export class SqliteDelivery {
       return out;
     });
   }
+  /** Whether this store was opened with `files`, so agents can list and read them. */
+  get filesEnabled() {
+    return this.#options.files !== undefined;
+  }
+  #listedFiles(message: Submission): { files?: InboxFile[] } {
+    const files = this.filesEnabled ? fileList(message) : [];
+    return files.length ? { files } : {};
+  }
   #inboxMessage(
     row: Row,
     message: Submission,
@@ -1157,6 +1184,7 @@ export class SqliteDelivery {
       read_at: readAt === null ? null : new Date(readAt).toISOString(),
       expires_at: new Date(row.expires_at).toISOString(),
       new: fresh,
+      ...this.#listedFiles(message),
     };
   }
   /**

@@ -12,6 +12,7 @@ import {
   deliveryMcpSchemas,
 } from "../host/mcp/server.ts";
 import { publishedInputSchema } from "../host/mcp/published-schema.ts";
+import type { AuditFile } from "../security.ts";
 import type {
   DeliveryContextResolver,
   DeliveryMcpGate,
@@ -32,8 +33,11 @@ import { HabEventError, habEventParamSchemas } from "./events.ts";
 import type { HabEvents } from "./events.ts";
 import {
   HAB_AGENT_INSTRUCTIONS,
+  fileContent,
   habAgentDescriptions,
   habAgentSchemas,
+  habFileSchema,
+  habFileTexts,
   inboxEntry,
   runHabAgentTool,
 } from "./agent-tools.ts";
@@ -49,15 +53,20 @@ import {
   HAB_INBOX_APP_HTML,
   HAB_INBOX_APP_URI,
   HAB_INBOX_APP_LEGACY_URIS,
+  HAB_INBOX_FILES_APP_HTML,
+  HAB_INBOX_FILES_APP_URI,
   MCP_APP_MIME_TYPE,
   habInboxAppResourceMeta,
   habInboxAppToolMeta,
+  habInboxFilesAppToolMeta,
 } from "./inbox-app.ts";
 /** Which tools one MCP endpoint offers; host code chooses it, never the caller. */
 export type HabMcpCatalog = "agent" | "delivery";
 export type HabMcpService = DeliveryService &
   HabDiscoveryService &
   HabDirectory & {
+    /** ADR-041: the host has `files`, so the agent catalog offers hab_file. */
+    readonly filesEnabled?: boolean;
     selectAddress?(
       context: unknown,
       address: string,
@@ -175,11 +184,18 @@ export const habAgentMcpSchemas = Object.freeze({
   hab_inbox: habAgentSchemas.hab_inbox.extend(selection),
   hab_status: habAgentSchemas.hab_status.extend(selection),
 });
+const fileMcpSchemas = Object.freeze({
+  ...habAgentMcpSchemas,
+  hab_file: habFileSchema.extend(selection),
+});
 /** The input schemas of a catalog's address-selecting tools. */
 export function habCatalogSchemas(
   catalog: HabMcpCatalog,
+  /** The host has `files` (ADR-041). */
+  files = false,
 ): Readonly<Record<string, z.ZodType>> {
-  return catalog === "agent" ? habAgentMcpSchemas : habMcpSchemas;
+  if (catalog !== "agent") return habMcpSchemas;
+  return files ? fileMcpSchemas : habAgentMcpSchemas;
 }
 /** Address-selection v1 is a HAB transport field, never a credential or core sender_id. */
 export function prepareHabInvocation(
@@ -189,7 +205,7 @@ export function prepareHabInvocation(
   input: unknown,
   catalog: HabMcpCatalog = "delivery",
 ) {
-  const schemas = habCatalogSchemas(catalog);
+  const schemas = habCatalogSchemas(catalog, service.filesEnabled === true);
   if (!Object.hasOwn(schemas, tool)) throw new MessagingError("forbidden");
   const result = schemas[tool].safeParse(input);
   if (!result.success) {
@@ -431,16 +447,37 @@ function createAgentServer(
   ] as const)
     if (typeof agent[name] !== "function")
       throw new MessagingError("invalid_hab_mcp_service");
+  const files = agent.filesEnabled === true;
+  if (files && typeof agent.file !== "function")
+    throw new MessagingError("invalid_hab_mcp_service");
   const server = new McpServer(
     { name: "hab", version: "0.2.0" },
-    { instructions: HAB_AGENT_INSTRUCTIONS },
+    {
+      instructions: files
+        ? `${HAB_AGENT_INSTRUCTIONS}\n${habFileTexts.instructions}`
+        : HAB_AGENT_INSTRUCTIONS,
+    },
   );
   server.server.registerCapabilities({ tools: { listChanged: false } });
   // ADR-026: the inbox card for MCP Apps hosts. A static page with no data of its own;
-  // hosts without MCP Apps never read it.
+  // hosts without MCP Apps never read it. With `files` the current page is the files one,
+  // and the URI used without `files` becomes one more earlier URI that answers with it.
+  const card = files
+    ? {
+        uri: HAB_INBOX_FILES_APP_URI,
+        html: HAB_INBOX_FILES_APP_HTML,
+        legacy: [...HAB_INBOX_APP_LEGACY_URIS, HAB_INBOX_APP_URI],
+        meta: habInboxFilesAppToolMeta,
+      }
+    : {
+        uri: HAB_INBOX_APP_URI,
+        html: HAB_INBOX_APP_HTML,
+        legacy: HAB_INBOX_APP_LEGACY_URIS,
+        meta: habInboxAppToolMeta,
+      };
   for (const [name, uri] of [
-    ["hab-inbox-card", HAB_INBOX_APP_URI],
-    ...HAB_INBOX_APP_LEGACY_URIS.map(
+    ["hab-inbox-card", card.uri],
+    ...card.legacy.map(
       (legacy) =>
         [`hab-inbox-card-${legacy.slice("ui://hab/".length)}`, legacy] as const,
     ),
@@ -459,7 +496,7 @@ function createAgentServer(
           {
             uri,
             mimeType: MCP_APP_MIME_TYPE,
-            text: HAB_INBOX_APP_HTML,
+            text: card.html,
             _meta: habInboxAppResourceMeta,
           },
         ],
@@ -477,12 +514,15 @@ function createAgentServer(
     server.registerTool(
       tool,
       {
-        description: habAgentDescriptions[tool],
+        description:
+          files && tool === "hab_inbox"
+            ? `${habAgentDescriptions[tool]} ${habFileTexts.inbox}`
+            : habAgentDescriptions[tool],
         inputSchema: publishedInputSchema(habAgentMcpSchemas[tool]),
         ...security,
         // Only hab_inbox draws a card; on every tool it would redraw on each call.
         ...(tool === "hab_inbox"
-          ? { _meta: { ...securityMeta, ...habInboxAppToolMeta } }
+          ? { _meta: { ...securityMeta, ...card.meta } }
           : {}),
         annotations: {
           readOnlyHint: false,
@@ -554,6 +594,46 @@ function createAgentServer(
       },
     );
   }
+  if (files)
+    server.registerTool(
+      "hab_file",
+      {
+        description: habFileTexts.file,
+        inputSchema: publishedInputSchema(fileMcpSchemas.hab_file),
+        ...security,
+        // Changes no message state.
+        annotations: { readOnlyHint: true, idempotentHint: true },
+      },
+      async (input: unknown) => {
+        let found: ReturnType<typeof fileContent> | undefined;
+        let audited: AuditFile | undefined;
+        const result = await executeDeliveryMcpOperation(
+          resolveContext,
+          gate,
+          (verified) => {
+            const prepared = prepareHabInvocation(
+              service,
+              verified,
+              "hab_file",
+              input,
+              "agent",
+            );
+            const source = prepared.input as z.infer<typeof habFileSchema>;
+            const file = agent.file!(prepared.context, source);
+            found = fileContent(file, source);
+            const { size, media_type, sha256 } = file;
+            audited = { size, media_type, sha256 };
+            return {};
+          },
+          // Runs once, before the content leaves: a failed audit line refuses the call.
+          async () => {
+            await gate?.file?.(audited!);
+            return false;
+          },
+        );
+        return "isError" in result ? result : found!;
+      },
+    );
   return server;
 }
 /**
@@ -683,6 +763,7 @@ function createDeliveryServer(
                 kind: message.kind,
                 text: message.text,
                 data_parts: message.data_parts,
+                files: message.files?.length,
                 reply_by: message.expires_at,
                 in_reply_to: message.in_reply_to?.message_id ?? null,
               };
@@ -690,6 +771,9 @@ function createDeliveryServer(
                 inboxEntry(message);
               // `text` stays: an adapter drawing `presentation` (ADR-026) needs the body.
               delete entry.notice;
+              // The delivery catalog lists no files; hab_inbox does (ADR-041).
+              delete entry.files;
+              delete entry.sender_id;
               return {
                 ...entry,
                 // The immutable sender ID: (sender_id, message_id) names one message.

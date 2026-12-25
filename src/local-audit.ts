@@ -11,6 +11,7 @@ import {
   writeSync,
 } from "node:fs";
 import { join } from "node:path";
+import type { AuditFile } from "./security.ts";
 export const CATEGORIES = [
   "request",
   "auth_denied",
@@ -22,18 +23,22 @@ export const CATEGORIES = [
   "tool_started",
   "tool_succeeded",
   "tool_error",
+  "file_read",
   "transport_error",
   "anomaly",
   "aggregate",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 const REASON = /^[a-z][a-z0-9_]{0,47}$/;
+const MEDIA_TYPE = /^[a-z]+\/[a-z0-9][a-z0-9._+-]{0,63}$/;
+const SHA256 = /^[a-f0-9]{64}$/;
 const CONNECTION = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 export interface Audit {
   record(
     category: Category,
     correlation: string,
     reason?: string,
+    file?: AuditFile,
   ): void | Promise<void>;
   check?(): void;
   note?(category: Category): void;
@@ -69,10 +74,21 @@ export class LocalAudit implements Audit {
       throw new Error("Audit unavailable");
     this.record("request", "00000000-0000-4000-8000-000000000000");
   }
-  record(category: Category, correlation: string, reason?: string): void {
+  record(
+    category: Category,
+    correlation: string,
+    reason?: string,
+    file?: AuditFile,
+  ): void {
     if (
       !CATEGORIES.includes(category) ||
       !/^[a-f0-9-]{36}$/.test(correlation) ||
+      (category === "file_read") !== (file !== undefined) ||
+      (file !== undefined &&
+        (!Number.isSafeInteger(file.size) ||
+          file.size < 0 ||
+          !MEDIA_TYPE.test(file.media_type) ||
+          !SHA256.test(file.sha256))) ||
       (reason !== undefined &&
         (category === "authenticated"
           ? !CONNECTION.test(reason)
@@ -99,7 +115,19 @@ export class LocalAudit implements Audit {
       ].includes(category)
     )
       this.errors = Math.min(this.errors + 1, 65535);
-    this.append(category, correlation, time, undefined, reason);
+    // Copy the three fields, so nothing else a caller passed reaches the line.
+    this.append(
+      category,
+      correlation,
+      time,
+      undefined,
+      reason,
+      file && {
+        size: file.size,
+        media_type: file.media_type,
+        sha256: file.sha256,
+      },
+    );
     if (this.errors === 20) {
       this.errors++;
       this.append("anomaly", correlation, time);
@@ -144,6 +172,7 @@ export class LocalAudit implements Audit {
       anomaly: boolean;
     },
     reason?: string,
+    file?: AuditFile,
   ) {
     try {
       const path = join(this.directory, "audit.jsonl");
@@ -181,7 +210,7 @@ export class LocalAudit implements Audit {
           stat.mode & 0o077
         )
           throw new Error("Audit unavailable");
-        const line = `${JSON.stringify({ time: new Date(time).toISOString(), category, correlation, ...(reason ? (category === "authenticated" ? { connection: reason } : category === "method" ? { method: reason } : { reason }) : {}), ...(summary ? { summary } : {}) })}\n`;
+        const line = `${JSON.stringify({ time: new Date(time).toISOString(), category, correlation, ...(reason ? (category === "authenticated" ? { connection: reason } : category === "method" ? { method: reason } : { reason }) : {}), ...(file ? { file } : {}), ...(summary ? { summary } : {}) })}\n`;
         if (Buffer.byteLength(line) > this.maxBytes)
           throw new Error("Audit unavailable");
         if (stat.size + Buffer.byteLength(line) > this.maxBytes) rotate = true;
@@ -194,7 +223,7 @@ export class LocalAudit implements Audit {
         if (existsSync(`${path}.2`)) unlinkSync(`${path}.2`);
         if (existsSync(`${path}.1`)) renameSync(`${path}.1`, `${path}.2`);
         renameSync(path, `${path}.1`);
-        this.append(category, correlation, time, summary, reason);
+        this.append(category, correlation, time, summary, reason, file);
       }
     } catch {
       throw new Error("Audit unavailable");
