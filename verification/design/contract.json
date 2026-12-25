@@ -218,10 +218,10 @@
     },
     {
       "path": ".claude/skills/verify-hab/features/README.md",
-      "sha256": "1cc3dde2e9d24673aa9ef25578f03b9bb2be28d18614911af37217af9cf34a55",
+      "sha256": "af09691d9d866c8cc79733f1ca5aaa2a420c7c25102c79d68ff0bc1256955a81",
       "role": "normative",
       "review": "reviewed",
-      "summary": "Authoritative maintained feature map with eleven entries (ADR-020 adds the agent-tools entry, ADR-021 the arrival-notifier entry; the configured A2A entry was deleted in ADR-037) and feature IDs; requires fresh owned state, protocol actions and independent mutation evidence, prompt-gated terminal driving and honest missing-precondition reporting. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. The arrival-notifier entry also names the Codex, Claude Code and ChatGPT connector (Dots) screens. Reviewed 2026-11-14 maintain pass: boundary index no longer claims optional Task-state TAP observation. ADR-022 adds the mcp-events entry (ingress MCP Events doorbell). ADR-023 (2026-11-17): the arrival-notifier entry also names the opt-in automatic accept for allowed senders with its caps and audit file. 2026-11-21 (PR-7/ADR-032): mcp-events index line also names recipient_absent. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-11-29 (ADR-039): the arrival-notifier index line now names the Codex queue and Claude Code status-line screens and hab_peek wait_secs long-poll, and drops the Dots and channel screens.",
+      "summary": "Authoritative maintained feature map with eleven entries (ADR-020 adds the agent-tools entry, ADR-021 the arrival-notifier entry; the configured A2A entry was deleted in ADR-037) and feature IDs; requires fresh owned state, protocol actions and independent mutation evidence, prompt-gated terminal driving and honest missing-precondition reporting. Reviewed 2026-11-13 for ADR-018: JetStream/nats-server/packages/relay-nats references now name the SQLite delivery store (docs/delivery-store.md) or are marked historical. The arrival-notifier entry also names the Codex, Claude Code and ChatGPT connector (Dots) screens. Reviewed 2026-11-14 maintain pass: boundary index no longer claims optional Task-state TAP observation. ADR-022 adds the mcp-events entry (ingress MCP Events doorbell). ADR-023 (2026-11-17): the arrival-notifier entry also names the opt-in automatic accept for allowed senders with its caps and audit file. 2026-11-21 (PR-7/ADR-032): mcp-events index line also names recipient_absent. 2026-11-23 maintain-verification-skill pass: every feature reread from source and driven live against main 7b63fd4; added #281 request_id retries, read_history, operator ping and hab:dashboard, ADR-033 unread-only capacity and the admin doorbell refusal; corrected loopback operator doorbells, the recipient_absent test count, notice-kind replies and paths. Map only, no product change. 2026-11-29 (ADR-039): the arrival-notifier index line now names the Codex queue and Claude Code status-line screens and hab_peek wait_secs long-poll, and drops the Dots and channel screens. 2026-12-25: Added the send and receive files recipe to the index (ADR-041).",
       "read_scope": "full"
     },
     {
@@ -1363,6 +1363,14 @@
       "role": "context",
       "review": "reviewed",
       "summary": "実際のエージェントを使う有限の接続試験の手順書（起動前、実行中、終了時、4 欄の試験票、合成の記入例、結果不明と拒否の扱い）。実機で確認した結果は含まない。",
+      "read_scope": "full"
+    },
+    {
+      "path": ".claude/skills/verify-hab/features/file-parts.md",
+      "sha256": "47740a9b3a0ea7eed616da118892c68e2f32285a22245929a99e0b7b747e50c4",
+      "role": "context",
+      "review": "reviewed",
+      "summary": "Verification recipe for sending and receiving files on the shipped host (ADR-041).",
       "read_scope": "full"
     }
   ],

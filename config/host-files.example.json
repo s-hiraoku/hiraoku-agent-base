@@ -1,0 +1,10 @@
+{
+  "files": {
+    "accept": ["replace-with-recipient-agent-id"]
+  },
+  "http": {
+    "max_request_bytes": 8388608,
+    "max_response_bytes": 8388608,
+    "timeout_ms": 20000
+  }
+}
