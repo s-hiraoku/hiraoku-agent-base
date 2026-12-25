@@ -404,6 +404,58 @@ test("accepted files stay readable after limits are lowered or `files` is remove
   assert.ok(fileRows(db).every((row) => row.content === null));
 });
 
+test("a retry of an accepted file message keeps its receipt after the file settings change", (t) => {
+  const db = setup(t);
+  let store = db.open();
+  const input = next([sized(40), sized(41)]);
+  const receipt = submit(store, input);
+  const other = { ...input, body: { parts: [sized(40), sized(42)] } };
+  const lowered = (patch) => ({
+    limits: { ...limits, files: { ...fileLimits.files, ...patch } },
+  });
+  for (const [patch, code] of [
+    [{ limits, files: undefined }, "invalid_contract"],
+    [{ files: undefined }, "invalid_contract"],
+    [{ limits }, "invalid_contract"],
+    [lowered({ text_file_bytes: 1 }), "capacity_exceeded"],
+    [lowered({ count: 1 }), "capacity_exceeded"],
+    [lowered({ total_bytes: 80 }), "capacity_exceeded"],
+    [{ files: { ...files, accept: [] } }, "files_not_accepted"],
+  ]) {
+    store = db.open(patch);
+    assert.deepEqual(submit(store, input), receipt);
+    assert.throws(() => submit(store, other), {
+      code: "idempotency_conflict",
+    });
+    assert.throws(() => submit(store, next(input.body.parts)), { code });
+    assert.throws(() => submit(store, input, "stranger"), {
+      code: "forbidden",
+    });
+  }
+  assert.equal(db.all("SELECT * FROM delivery_messages").length, 1);
+  assert.equal(fileRows(db).length, 2);
+});
+
+test("reading a file of an expired message removes its body, name and content", (t) => {
+  const db = setup(t);
+  const store = db.open();
+  const input = next([file("overdue-name", "overdue-content")]);
+  submit(store, input);
+  db.exec("UPDATE delivery_messages SET expires_at=0");
+  assert.throws(() => read(store, input, 0, "stranger"), { code: "forbidden" });
+  assert.throws(() => read(store, input), { code: "not_found" });
+  const [row] = db.all("SELECT state,body FROM delivery_messages");
+  assert.deepEqual([row.state, row.body], ["expired", null]);
+  const [stored] = fileRows(db);
+  assert.deepEqual(
+    [stored.name, stored.media_type, stored.content],
+    [null, null, null],
+  );
+  const bytes = readFileSync(db.path);
+  assert.ok(!bytes.includes("overdue-name"));
+  assert.ok(!bytes.includes("overdue-content"));
+});
+
 test("a version 2 store works with the host, admin, dashboard, backup and restore", async (t) => {
   const f = await hostFixture(t);
   await (await startHost(f.configPath)).close();
