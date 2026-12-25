@@ -572,9 +572,23 @@ export class SqliteDelivery {
   ): Receipt {
     // A store without `files` has nowhere to put content, so the contract refuses it.
     const { files: fileLimits, ...base } = this.#options.limits;
-    const limits =
+    let limits: ContractLimits =
       this.#options.files && fileLimits ? this.#options.limits : base;
-    const message = parseSubmission(input, limits);
+    let message: Submission;
+    // Why today's file settings refuse the input. A retry of a message accepted under
+    // earlier settings still gets its receipt; anything else is refused with this.
+    let refusal: { error: unknown } | undefined;
+    try {
+      message = parseSubmission(input, limits);
+    } catch (error) {
+      refusal = { error };
+      limits = { ...base, files: STORED_FILE_LIMITS };
+      try {
+        message = parseSubmission(input, limits);
+      } catch {
+        throw error;
+      }
+    }
     const sender = this.#identity(
       context,
       "submit",
@@ -603,6 +617,7 @@ export class SqliteDelivery {
           throw new MessagingError("idempotency_conflict");
         return this.#receipt(existing);
       }
+      if (refusal) throw refusal.error;
       const expires = Date.parse(message.expires_at);
       if (
         Date.parse(message.first_sent_at) >
@@ -1228,7 +1243,8 @@ export class SqliteDelivery {
   /**
    * One file of a message addressed to the caller, while its body is still readable
    * (unread, leased or retained after reading). `position` counts the message's file parts
-   * from 0. Changes no message state.
+   * from 0. Reading changes no message state; overdue records are cleaned up even when the
+   * answer is `not_found`.
    */
   readFileWithAuthorization(
     context: unknown,
@@ -1244,7 +1260,8 @@ export class SqliteDelivery {
     )
       throw new MessagingError("invalid_request");
     const recipient = this.#identity(context, "poll", authorization);
-    return this.#tx(() => {
+    // A missing file is returned, not thrown, so the transaction keeps what #refresh did.
+    const found = this.#tx(() => {
       if (this.#identity(context, "poll", authorization) !== recipient)
         throw new MessagingError("forbidden");
       this.#refresh(Date.now());
@@ -1255,7 +1272,7 @@ export class SqliteDelivery {
         row.body === null ||
         row.state === "quarantined"
       )
-        throw new MessagingError("not_found");
+        return undefined;
       if (
         this.#identity(
           context,
@@ -1266,12 +1283,12 @@ export class SqliteDelivery {
         ) !== recipient
       )
         throw new MessagingError("forbidden");
-      const file = this.#stored(row)
+      return this.#stored(row)
         .body.parts.filter((part) => part.type === "file")
         .at(position);
-      if (!file) throw new MessagingError("not_found");
-      return file;
     });
+    if (!found) throw new MessagingError("not_found");
+    return found;
   }
   /**
    * Records the recipient's saved ACK and releases the body: an SDK receiver holds its own
