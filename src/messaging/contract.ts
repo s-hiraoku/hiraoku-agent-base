@@ -222,6 +222,14 @@ const binaryTypes = new Map<string, (data: Buffer) => boolean>([
   ["image/gif", (d) => startsWith(d, "GIF87a") || startsWith(d, "GIF89a")],
   ["application/pdf", (d) => startsWith(d, "%PDF-")],
 ]);
+/** The size cap of one file of this media type; undefined for a type HAB does not take. */
+export function maxFileBytes(
+  mediaType: string,
+  limits: FileLimits,
+): number | undefined {
+  if (textType.test(mediaType)) return limits.text_file_bytes;
+  return binaryTypes.has(mediaType) ? limits.binary_file_bytes : undefined;
+}
 /** Names are display data, never paths. */
 function fileName(v: unknown): string {
   if (

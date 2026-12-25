@@ -283,9 +283,9 @@ export class McpHttpGateway {
     let held = 0;
     const gate: DeliveryMcpGate = {
       check,
-      file: async (file) => {
+      file: async (file, category) => {
         check();
-        await this.#audit.record("file_read", correlation, undefined, file);
+        await this.#audit.record(category, correlation, undefined, file);
         check();
       },
       hold: (ms) => {
@@ -477,11 +477,15 @@ export class McpHttpGateway {
         const dispatch = async () => {
           check();
           try {
-            handler = createMcpHandler(() =>
-              this.createServer(() => {
-                check();
-                return context;
-              }, gate),
+            handler = createMcpHandler(
+              () =>
+                this.createServer(() => {
+                  check();
+                  return context;
+                }, gate),
+              // The host already bounded the body; the SDK's own 4 MiB default would
+              // refuse a message with files that the configured limit allows (ADR-041).
+              { maxRequestBodySize: this.policy.max_request_bytes },
             );
             // Forward only MCP framing, never cookies, credentials, host audit IDs or forwarded identities.
             const safeHeaders = new Headers();

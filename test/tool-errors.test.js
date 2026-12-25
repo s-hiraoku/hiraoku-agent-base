@@ -29,6 +29,13 @@ const PUBLIC_CODES = [
   "reply_target_expired",
   "text_too_long",
   "files_not_accepted",
+  "file_too_large",
+  "unsupported_file_type",
+  "file_type_mismatch",
+  "invalid_file_content",
+  "invalid_file_name",
+  "file_size_mismatch",
+  "file_sha256_mismatch",
 ];
 
 const NOT_PUBLIC = [
