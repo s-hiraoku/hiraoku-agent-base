@@ -49,7 +49,7 @@
 hostの設定に `files` 節を足し、`accept` にする宛先を不変の `agent_id` で並べる。並んでいない宛先は `refuse` になる。改名しても設定は引き継がれる。
 
 - `refuse` の宛先への送信は、`hab_send`、`hab_reply`、`hab_submit` のどの入口でも `files_not_accepted` で拒否する。ファイルのないメッセージは今までどおり届く。
-- ファイルを受け付けるには、今の設定例の `http.max_request_bytes`（64 KiB）と `max_response_bytes`（128 KiB）では足りない。合計2 MiBは、base64にすると約2.7 MiBになる。`files` を有効にする設定例で要求、応答、`timeout_ms` の値を決め、足りない組み合わせは起動時に拒否する。
+- ファイルを受け付けるには、今の設定例の `http.max_request_bytes`（64 KiB）と `max_response_bytes`（128 KiB）では足りない。合計2 MiBは、base64にすると約2.7 MiBになる。`{ text }` の制御文字はJSONで1文字6 bytesになるため、256 KiBの文字ファイル4件は約6 MiBになる。起動時の下限はこの大きさに `envelope_bytes` を足した値にする。`files` を有効にする設定例で要求、応答、`timeout_ms` の値を決め、足りない組み合わせは起動時に拒否する。
 
 確かめること：`refuse` が既定であること、入口ごとの拒否、`files` 節がない設定で今と同じ動きになること。
 

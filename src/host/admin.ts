@@ -224,6 +224,7 @@ function open(configPath: string) {
     credentials,
     directory: config.directory,
     eventsEnabled: !!config.ingress?.events,
+    fileRecipients: config.files?.accept ?? [],
     oauthLedger: config.ingress?.oauth_file,
   };
 }
@@ -372,6 +373,7 @@ export function hostAdminStatus(configPath: string, now = Date.now()) {
       credentials,
       directory,
       eventsEnabled,
+      fileRecipients,
     }) => {
       const view = registry.overview(operator);
       const byId = new Map(view.agents.map((agent) => [agent.agent_id, agent]));
@@ -543,7 +545,11 @@ export function hostAdminStatus(configPath: string, now = Date.now()) {
           agent_name: product.agent_name,
           receive: product.receive,
         })),
-        addresses: view.agents.map((agent) => summary(agent, view.groups)),
+        addresses: view.agents.map((agent) => ({
+          ...summary(agent, view.groups),
+          // ADR-041: whether the config lets this address receive files.
+          files: fileRecipients.includes(agent.agent_id) ? "accept" : "refuse",
+        })),
         groups: view.groups.map((group) => ({
           group_id: group.group_id,
           state: group.state,

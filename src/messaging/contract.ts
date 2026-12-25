@@ -96,6 +96,13 @@ export interface FileLimits {
   /** All files of one message together, in bytes. */
   total_bytes: number;
 }
+/** The product limits of ADR-041, applied by a host whose config has a `files` section. */
+export const HOST_FILE_LIMITS: Readonly<FileLimits> = Object.freeze({
+  text_file_bytes: 256 * 1024,
+  binary_file_bytes: 1024 * 1024,
+  count: 4,
+  total_bytes: 2 * 1024 * 1024,
+});
 type ErrorCode =
   | "invalid_contract"
   | "unsupported_version"

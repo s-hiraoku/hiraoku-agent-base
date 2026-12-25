@@ -62,8 +62,10 @@ export interface SqliteDeliveryOptions extends DeliveryQueueOptions {
    */
   files?: FileStorageOptions;
 }
-/** Byte quotas of stored files, counted apart from the body quotas. */
+/** Who may receive files, and the byte quotas of stored files, counted apart from bodies. */
 export interface FileStorageOptions {
+  /** Agent IDs that take files; a file sent to anyone else is `files_not_accepted`. */
+  accept: readonly string[];
   max_unread_bytes_per_recipient: number;
   /** All stored content, including files of read messages not yet released. */
   max_total_bytes: number;
@@ -224,9 +226,11 @@ export class SqliteDelivery {
     const files = input.files && { ...input.files };
     if (
       files &&
-      [files.max_unread_bytes_per_recipient, files.max_total_bytes].some(
-        (value) => !Number.isSafeInteger(value) || value < 1,
-      )
+      (!Array.isArray(files.accept) ||
+        !files.accept.every(id) ||
+        [files.max_unread_bytes_per_recipient, files.max_total_bytes].some(
+          (value) => !Number.isSafeInteger(value) || value < 1,
+        ))
     )
       throw new MessagingError("invalid_store_options");
     if (typeof input.path !== "string" || input.path === ":memory:")
@@ -250,7 +254,7 @@ export class SqliteDelivery {
       fingerprint_key: Uint8Array.from(input.fingerprint_key),
       limits,
       authorization: input.authorization,
-      files,
+      files: files && { ...files, accept: [...files.accept] },
     };
     const fd = openSync(
       input.path,
@@ -588,6 +592,12 @@ export class SqliteDelivery {
         throw new MessagingError("clock_skew");
       if (expires <= now) throw new MessagingError("expired_before_acceptance");
       const split = this.#splitFiles(message);
+      // After the retry check: a message accepted earlier keeps its receipt.
+      if (
+        split.files.length &&
+        !this.#options.files!.accept.includes(message.recipient_id)
+      )
+        throw new MessagingError("files_not_accepted");
       const body = JSON.stringify({
         sender_id: sender,
         message: split.message,

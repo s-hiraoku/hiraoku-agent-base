@@ -87,7 +87,11 @@ export async function startHost(configPath: string) {
     if (remote && remote.resource.resource !== config.ingress!.resource_url)
       throw new HostStartError("oauth_resource_mismatch");
     const delivery = stage("config_invalid", () =>
-      createSqliteDelivery(config.delivery, secrets.delivery_fingerprint_key),
+      createSqliteDelivery(
+        config.delivery,
+        secrets.delivery_fingerprint_key,
+        config.files,
+      ),
     );
     let sink: LocalAudit | undefined;
     let host: Awaited<ReturnType<typeof startHostServer>>;

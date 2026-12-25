@@ -38,8 +38,12 @@ const fileLimits = {
     total_bytes: 512,
   },
 };
-const files = { max_unread_bytes_per_recipient: 100, max_total_bytes: 150 };
 const agents = ["a", "b", "c", "d"];
+const files = {
+  accept: agents,
+  max_unread_bytes_per_recipient: 100,
+  max_total_bytes: 150,
+};
 const authorization = {
   authorize(context, operation) {
     if (context === "ops")
@@ -377,7 +381,11 @@ test("accepted files stay readable after limits are lowered or `files` is remove
   for (const patch of [
     {
       limits: { ...limits, files: lowered },
-      files: { max_unread_bytes_per_recipient: 1, max_total_bytes: 1 },
+      files: {
+        accept: [],
+        max_unread_bytes_per_recipient: 1,
+        max_total_bytes: 1,
+      },
     },
     { limits, files: undefined },
   ]) {
