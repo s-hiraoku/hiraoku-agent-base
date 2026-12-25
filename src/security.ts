@@ -10,9 +10,16 @@ export type AuditCategory =
   | "tool_started"
   | "tool_succeeded"
   | "tool_error"
+  | "file_read"
   | "transport_error"
   | "anomaly"
   | "aggregate";
+/** All the audit keeps about a file (ADR-041): never its name or content. */
+export interface AuditFile {
+  size: number;
+  media_type: string;
+  sha256: string;
+}
 export interface AuditSink {
   /**
    * `reason` is a fixed refusal code (`/^[a-z][a-z0-9_]{0,47}$/`), never a body or secret.
@@ -25,6 +32,8 @@ export interface AuditSink {
     category: AuditCategory,
     correlation: string,
     reason?: string,
+    /** Only with `file_read`: the file `hab_file` hands out. */
+    file?: AuditFile,
   ): void | Promise<void>;
   check?(): void;
   note?(category: AuditCategory): void;

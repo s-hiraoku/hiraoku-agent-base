@@ -283,6 +283,11 @@ export class McpHttpGateway {
     let held = 0;
     const gate: DeliveryMcpGate = {
       check,
+      file: async (file) => {
+        check();
+        await this.#audit.record("file_read", correlation, undefined, file);
+        check();
+      },
       hold: (ms) => {
         const max = this.policy.max_wait_ms ?? 0;
         // A writer scheduler serializes every write; a held request would stall them all.

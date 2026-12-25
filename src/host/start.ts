@@ -123,9 +123,9 @@ export async function startHost(configPath: string) {
         authority: auth.authority,
         verify: auth.verify,
         audit: {
-          record: (category, correlation, reason) => {
+          record: (category, correlation, reason, file) => {
             if (!sink) throw Error("host_audit_unavailable");
-            sink.record(category, correlation, reason);
+            sink.record(category, correlation, reason, file);
           },
         },
         delivery,

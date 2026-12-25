@@ -64,6 +64,15 @@ export interface AckReceipt {
   acked_at: string;
   state: "acked";
 }
+/** One file of an inbox message, without its content (ADR-041). */
+export interface InboxFile {
+  /** Which of the message's files this is, from 0. */
+  position: number;
+  name: string;
+  media_type: string;
+  size: number;
+  sha256: string;
+}
 /** One message in a recipient's host inbox, as an agent reads it. */
 export interface InboxMessage {
   message_id: string;
@@ -73,6 +82,8 @@ export interface InboxMessage {
   text: string;
   /** Number of structured data parts; their values are not shown in the inbox. */
   data_parts: number;
+  /** Present when the message has files and the host has `files`. */
+  files?: InboxFile[];
   thread_id: string;
   in_reply_to: { sender_id: string; message_id: string } | null;
   sent_at: string;
