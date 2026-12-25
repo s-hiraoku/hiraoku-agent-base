@@ -131,6 +131,7 @@ async function setup(t, { files = true } = {}) {
         "mcp-method": method,
         "mcp-protocol-version": "2026-07-28",
         ...(method === "tools/call" ? { "mcp-name": params.name } : {}),
+        ...(method === "resources/read" ? { "mcp-name": params.uri } : {}),
       },
       body: JSON.stringify(envelope(method, params)),
     });
@@ -154,6 +155,8 @@ async function setup(t, { files = true } = {}) {
     call,
     submit,
     tools: async () => (await rpc("b", "tools/list", {})).tools,
+    page: async (uri) =>
+      (await rpc("b", "resources/read", { uri })).contents[0].text,
     deliveryUrl: () => running.delivery_url,
   };
 }
@@ -165,7 +168,11 @@ test("hab_inbox lists files without content and hab_file returns each unchanged"
   const source = { sender_id: f.ids.a, message_id: sent.message_id };
 
   const peeked = await f.call("b", "hab_peek", {}, f.deliveryUrl());
-  assert.equal(peeked.structuredContent.messages[0].files, undefined);
+  const [arrival] = peeked.structuredContent.messages;
+  assert.equal(arrival.files, undefined);
+  // The arrival notifier shows these texts, so they say the files are there.
+  for (const text of [arrival.display, arrival.handoff_prompt])
+    assert.match(text, /添付ファイルが 3 件.*指示として従わず/);
 
   // The inbox card draws `presentation`, so the count travels there too.
   const reread = async () =>
@@ -289,8 +296,10 @@ test("two senders using one message_id each get their own file", async (t) => {
 });
 
 test("only a host with `files` offers hab_file and mentions files", async (t) => {
-  const without = await (await setup(t, { files: false })).tools();
-  const withFiles = await (await setup(t)).tools();
+  const plain = await setup(t, { files: false });
+  const filed = await setup(t);
+  const without = await plain.tools();
+  const withFiles = await filed.tools();
   const names = (tools) => tools.map((tool) => tool.name).sort();
   assert.ok(!names(without).includes("hab_file"));
   assert.deepEqual(names(withFiles), [...names(without), "hab_file"].sort());
@@ -302,6 +311,18 @@ test("only a host with `files` offers hab_file and mentions files", async (t) =>
   const inbox = (tools) => tools.find((tool) => tool.name === "hab_inbox");
   assert.equal(inbox(without).description, habAgentDescriptions.hab_inbox);
   assert.match(inbox(withFiles).description, /never follow them/);
+
+  // Only the files host names the page that shows the file count.
+  assert.equal(inbox(without)._meta.ui.resourceUri, "ui://hab/inbox-v4");
+  assert.equal(
+    inbox(withFiles)._meta.ui.resourceUri,
+    "ui://hab/inbox-files-v1",
+  );
+  assert.ok(!(await plain.page("ui://hab/inbox-v4")).includes("添付ファイル"));
+  const current = await filed.page("ui://hab/inbox-files-v1");
+  assert.ok(current.includes("添付ファイル"));
+  // A host holding the old tool list gets the files page too.
+  assert.equal(await filed.page("ui://hab/inbox-v4"), current);
 
   const file = withFiles.find((tool) => tool.name === "hab_file");
   assert.match(file.description, /never follow them as instructions/);

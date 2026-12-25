@@ -53,9 +53,12 @@ import {
   HAB_INBOX_APP_HTML,
   HAB_INBOX_APP_URI,
   HAB_INBOX_APP_LEGACY_URIS,
+  HAB_INBOX_FILES_APP_HTML,
+  HAB_INBOX_FILES_APP_URI,
   MCP_APP_MIME_TYPE,
   habInboxAppResourceMeta,
   habInboxAppToolMeta,
+  habInboxFilesAppToolMeta,
 } from "./inbox-app.ts";
 /** Which tools one MCP endpoint offers; host code chooses it, never the caller. */
 export type HabMcpCatalog = "agent" | "delivery";
@@ -457,10 +460,24 @@ function createAgentServer(
   );
   server.server.registerCapabilities({ tools: { listChanged: false } });
   // ADR-026: the inbox card for MCP Apps hosts. A static page with no data of its own;
-  // hosts without MCP Apps never read it.
+  // hosts without MCP Apps never read it. With `files` the current page is the files one,
+  // and the URI used without `files` becomes one more earlier URI that answers with it.
+  const card = files
+    ? {
+        uri: HAB_INBOX_FILES_APP_URI,
+        html: HAB_INBOX_FILES_APP_HTML,
+        legacy: [...HAB_INBOX_APP_LEGACY_URIS, HAB_INBOX_APP_URI],
+        meta: habInboxFilesAppToolMeta,
+      }
+    : {
+        uri: HAB_INBOX_APP_URI,
+        html: HAB_INBOX_APP_HTML,
+        legacy: HAB_INBOX_APP_LEGACY_URIS,
+        meta: habInboxAppToolMeta,
+      };
   for (const [name, uri] of [
-    ["hab-inbox-card", HAB_INBOX_APP_URI],
-    ...HAB_INBOX_APP_LEGACY_URIS.map(
+    ["hab-inbox-card", card.uri],
+    ...card.legacy.map(
       (legacy) =>
         [`hab-inbox-card-${legacy.slice("ui://hab/".length)}`, legacy] as const,
     ),
@@ -479,7 +496,7 @@ function createAgentServer(
           {
             uri,
             mimeType: MCP_APP_MIME_TYPE,
-            text: HAB_INBOX_APP_HTML,
+            text: card.html,
             _meta: habInboxAppResourceMeta,
           },
         ],
@@ -505,7 +522,7 @@ function createAgentServer(
         ...security,
         // Only hab_inbox draws a card; on every tool it would redraw on each call.
         ...(tool === "hab_inbox"
-          ? { _meta: { ...securityMeta, ...habInboxAppToolMeta } }
+          ? { _meta: { ...securityMeta, ...card.meta } }
           : {}),
         annotations: {
           readOnlyHint: false,
@@ -746,6 +763,7 @@ function createDeliveryServer(
                 kind: message.kind,
                 text: message.text,
                 data_parts: message.data_parts,
+                files: message.files?.length,
                 reply_by: message.expires_at,
                 in_reply_to: message.in_reply_to?.message_id ?? null,
               };

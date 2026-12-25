@@ -5,6 +5,8 @@ import {
   HAB_INBOX_APP_HTML,
   HAB_INBOX_APP_LEGACY_URIS,
   HAB_INBOX_APP_URI,
+  HAB_INBOX_FILES_APP_HTML,
+  HAB_INBOX_FILES_APP_URI,
 } from "../src/hab/inbox-app.ts";
 import { incomingPresentation } from "../src/messaging/incoming-notice.ts";
 
@@ -58,7 +60,7 @@ class Node {
   }
 }
 
-function boot({ openai } = {}) {
+function boot({ openai, html = HAB_INBOX_APP_HTML } = {}) {
   const root = new Node("main");
   const sent = [];
   const listeners = [];
@@ -81,7 +83,7 @@ function boot({ openai } = {}) {
     createElement: (tag) => new Node(tag),
     documentElement: new Node("html"),
   };
-  const script = /<script>([\s\S]*)<\/script>/.exec(HAB_INBOX_APP_HTML)[1];
+  const script = /<script>([\s\S]*)<\/script>/.exec(html)[1];
   new Function("window", "document", script)(window, document);
   const deliver = (data) =>
     listeners.forEach((fn) => fn({ source: parent, data }));
@@ -267,8 +269,8 @@ test("later folds the card to its status line", async () => {
   assert.match(root.children[0].textContent, /あとで対応します/);
 });
 
-test("the card says a message has files, with or without words", () => {
-  const { root, deliver } = boot();
+test("the files page says a message has files, with or without words", () => {
+  const { root, deliver } = boot({ html: HAB_INBOX_FILES_APP_HTML });
   deliver({
     jsonrpc: "2.0",
     method: "ui/notifications/tool-result",
@@ -404,10 +406,15 @@ test("the reported height is the content at max-content, not the frame's own hei
 // changes, give the page a new URI in src/hab/inbox-app.ts (and move the old one to
 // HAB_INBOX_APP_LEGACY_URIS), then update both values here.
 test("a changed page gets a new URI, so hosts do not keep showing the old one", () => {
-  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v5");
+  assert.equal(HAB_INBOX_APP_URI, "ui://hab/inbox-v4");
   assert.equal(
     createHash("sha256").update(HAB_INBOX_APP_HTML).digest("hex"),
-    "cf0f4636ad3958a29f9246f8c2d338414def7cb8d89e865b3707b68d8feea115",
+    "c511e84dd9e3cff84dc6ab2299c999c783e34ce2248bcfc9d160a95713fc6c26",
   );
   assert.ok(!HAB_INBOX_APP_LEGACY_URIS.includes(HAB_INBOX_APP_URI));
+  assert.equal(HAB_INBOX_FILES_APP_URI, "ui://hab/inbox-files-v1");
+  assert.equal(
+    createHash("sha256").update(HAB_INBOX_FILES_APP_HTML).digest("hex"),
+    "f5c8a14aa241d67a8281acb74fbc04a35b7f07ef6ca3bbc66bd4d4c445099d6e",
+  );
 });

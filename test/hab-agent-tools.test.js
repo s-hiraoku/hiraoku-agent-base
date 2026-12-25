@@ -610,25 +610,25 @@ test("hab_inbox alone names the inbox card, and the card is a self-contained MCP
   const f = await setup(t);
   const listed = await decode(await f.agent.fetch(request()));
   const inbox = listed.result.tools.find((tool) => tool.name === "hab_inbox");
-  assert.deepEqual(inbox._meta.ui, { resourceUri: "ui://hab/inbox-v5" });
-  assert.equal(inbox._meta["openai/outputTemplate"], "ui://hab/inbox-v5");
+  assert.deepEqual(inbox._meta.ui, { resourceUri: "ui://hab/inbox-v4" });
+  assert.equal(inbox._meta["openai/outputTemplate"], "ui://hab/inbox-v4");
   for (const tool of listed.result.tools.filter((x) => x.name !== "hab_inbox"))
     assert.equal(tool._meta?.ui, undefined, tool.name);
   const raw = await f.agent.fetch(
     request(
       "resources/read",
-      { uri: "ui://hab/inbox-v5" },
+      { uri: "ui://hab/inbox-v4" },
       {
         headers: {
           Authorization: "Bearer fixture-b",
-          "Mcp-Name": "ui://hab/inbox-v5",
+          "Mcp-Name": "ui://hab/inbox-v4",
         },
       },
     ),
   );
   const read = await decode(raw);
   const [page] = read.result.contents;
-  assert.equal(page.uri, "ui://hab/inbox-v5");
+  assert.equal(page.uri, "ui://hab/inbox-v4");
   // A host holding the old tool list still gets the current page under the old URI.
   const legacy = await decode(
     await f.agent.fetch(
