@@ -8,6 +8,7 @@
   },
   "scripts": {
     "demo:hab-enrollment": "node scripts/hab-enrollment-demo.ts",
+    "test:e2e": "playwright test --config test/e2e/playwright.config.js",
     "test:hab-integration": "node --test test/hab-enrollment-delivery.test.js",
     "check:toolchain": "node scripts/check-toolchain.mjs",
     "test": "npm run check:toolchain && npm run test:tools && node --test test/*.test.js",
@@ -34,6 +35,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.4",
     "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.12.0",

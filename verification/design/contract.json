@@ -1284,10 +1284,10 @@
     },
     {
       "path": "README.md",
-      "sha256": "80448910b0b0fef6fa7da0878881d98ca3d8b23ad7c4669d53b7689513d7c6b1",
+      "sha256": "27b1656892cd80a06a546cd08844706443184f70990f82a21034b3c1e55112a8",
       "role": "context",
       "review": "reviewed",
-      "summary": "Project entry point for the local MVP, product setup, host operations and test commands. Links the read-only local diagnostics dashboard. Describes the single host, SQLite delivery, group authentication, the agent and delivery MCP catalogs, optional A2A with a host-owned identity and recipient-owned decisions. Links the November 20–21 product-specific receive/reply results, the October 25 Codex/Hermes trial and the planned Gemini/Antigravity integration. Records the retirement of Relay, Task Hub, JetStream delivery and managed attachments, the public-source boundary and the TypeScript 6 API / TypeScript 7 compiler split. Updated for ADR-036: standard receiving references three-mode wake (ADR-032) and arrival-notifier instead of ReceiveSupervisor."
+      "summary": "Project entry point for the local MVP, product setup, host operations and test commands. Links the read-only local diagnostics dashboard. Describes the single host, SQLite delivery, group authentication, the agent and delivery MCP catalogs, optional A2A with a host-owned identity and recipient-owned decisions. Links the November 20–21 product-specific receive/reply results, the October 25 Codex/Hermes trial and the planned Gemini/Antigravity integration. Records the retirement of Relay, Task Hub, JetStream delivery and managed attachments, the public-source boundary and the TypeScript 6 API / TypeScript 7 compiler split. Updated for ADR-036: standard receiving references three-mode wake (ADR-032) and arrival-notifier instead of ReceiveSupervisor. 2026-12-25: Added the test:e2e row (Playwright checks of the admin dashboard); no product requirement changed."
     },
     {
       "path": "src/hab/README.md",

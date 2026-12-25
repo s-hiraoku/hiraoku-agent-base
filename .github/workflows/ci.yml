@@ -32,6 +32,8 @@ jobs:
           NODE_OPTIONS: --disable-warning=ExperimentalWarning
         run: |
           node --test --test-timeout=120000 test/*.test.js
+      - name: Drive the dashboard in the runner's Google Chrome
+        run: npm run test:e2e
   hermes-adapter-contract:
     runs-on: ubuntu-latest
     timeout-minutes: 10
