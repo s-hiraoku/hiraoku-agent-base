@@ -109,6 +109,7 @@ npm test
 | `npm run demo:hab-enrollment -- --simulate` | 登録の中断・DB 再起動・有効化を確認します。対話で試す場合は `--interactive` を指定します。 [登録フロー](src/hab/README.md#human-enrollment-workflow) |
 | `npm run test:hab-integration` | 登録から HTTP 配送・停止・復旧までを一時環境で検証します。 [統合試験の記録](docs/history/hab-relay-integration.md) |
 | `npm run test:delivery-lab` | 配送ストアと MCP 配送契約を一時 DB で検証します。 |
+| `npm run test:e2e` | 管理ダッシュボードを Google Chrome で操作して検証します（Playwright）。host は一時ディレクトリに作り、`npm test` には含みません。 |
 
 型検査には TypeScript 7（`@typescript/native`）、ESLint と設計検証の AST API には TypeScript 6（`typescript` のエイリアス）を使います。 [TypeScript 6 と 7 の併用](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)
 
