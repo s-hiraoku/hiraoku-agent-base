@@ -11,6 +11,7 @@ export type AuditCategory =
   | "tool_succeeded"
   | "tool_error"
   | "file_read"
+  | "file_sent"
   | "transport_error"
   | "anomaly"
   | "aggregate";
@@ -32,7 +33,7 @@ export interface AuditSink {
     category: AuditCategory,
     correlation: string,
     reason?: string,
-    /** Only with `file_read`: the file `hab_file` hands out. */
+    /** Only with `file_read` (handed out) and `file_sent` (accepted). */
     file?: AuditFile,
   ): void | Promise<void>;
   check?(): void;

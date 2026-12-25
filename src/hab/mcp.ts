@@ -37,6 +37,7 @@ import {
   habAgentDescriptions,
   habAgentSchemas,
   habFileSchema,
+  habFileSendSchemas,
   habFileTexts,
   inboxEntry,
   runHabAgentTool,
@@ -186,6 +187,8 @@ export const habAgentMcpSchemas = Object.freeze({
 });
 const fileMcpSchemas = Object.freeze({
   ...habAgentMcpSchemas,
+  hab_send: habFileSendSchemas.hab_send.extend(selection),
+  hab_reply: habFileSendSchemas.hab_reply.extend(selection),
   hab_file: habFileSchema.extend(selection),
 });
 /** The input schemas of a catalog's address-selecting tools. */
@@ -509,16 +512,23 @@ function createAgentServer(
   server.server.registerCapabilities({ resources: { listChanged: false } });
   const securityMeta =
     (security as { _meta?: Record<string, unknown> })._meta ?? {};
+  const schemas = files ? fileMcpSchemas : habAgentMcpSchemas;
+  const fileNotes: Partial<Record<HabAgentTool, string>> = files
+    ? {
+        hab_send: habFileTexts.send,
+        hab_reply: habFileTexts.send,
+        hab_inbox: habFileTexts.inbox,
+      }
+    : {};
   for (const name of Object.keys(habAgentMcpSchemas)) {
     const tool = name as HabAgentTool;
     server.registerTool(
       tool,
       {
-        description:
-          files && tool === "hab_inbox"
-            ? `${habAgentDescriptions[tool]} ${habFileTexts.inbox}`
-            : habAgentDescriptions[tool],
-        inputSchema: publishedInputSchema(habAgentMcpSchemas[tool]),
+        description: fileNotes[tool]
+          ? `${habAgentDescriptions[tool]} ${fileNotes[tool]}`
+          : habAgentDescriptions[tool],
+        inputSchema: publishedInputSchema(schemas[tool]),
         ...security,
         // Only hab_inbox draws a card; on every tool it would redraw on each call.
         ...(tool === "hab_inbox"
@@ -532,6 +542,7 @@ function createAgentServer(
       (input: unknown) => {
         const wait =
           tool === "hab_inbox" ? inboxWait(service, gate, input) : undefined;
+        let sentFiles: AuditFile[] = [];
         return executeDeliveryMcpOperation(
           resolveContext,
           gate,
@@ -577,6 +588,13 @@ function createAgentServer(
               tool,
               args,
               maxResponseBytes,
+              (sent) => {
+                sentFiles = sent.map(({ size, media_type, sha256 }) => ({
+                  size,
+                  media_type,
+                  sha256,
+                }));
+              },
             );
             if (readingInbox) {
               // ADR-034: the loopback endpoint has no events but shares their store, so
@@ -589,7 +607,13 @@ function createAgentServer(
               : result;
             return wait ? wait.annotate(output) : output;
           },
-          wait?.again,
+          wait?.again ??
+            // After acceptance: a failed audit line is reported, so the caller checks.
+            (async () => {
+              for (const file of sentFiles)
+                await gate?.file?.(file, "file_sent");
+              return false;
+            }),
         );
       },
     );
@@ -627,7 +651,7 @@ function createAgentServer(
           },
           // Runs once, before the content leaves: a failed audit line refuses the call.
           async () => {
-            await gate?.file?.(audited!);
+            await gate?.file?.(audited!, "file_read");
             return false;
           },
         );

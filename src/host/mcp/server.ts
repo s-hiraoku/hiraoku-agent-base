@@ -61,8 +61,8 @@ export interface DeliveryMcpGate {
   check(): void;
   /** The finish callback takes a fixed refusal reason for the audit, never a body or secret. */
   begin(): Promise<(success: boolean, reason?: string) => Promise<void>>;
-  /** Writes the audit line of a file about to be handed out (ADR-041). */
-  file?(file: AuditFile): Promise<void>;
+  /** Writes the audit line of a file handed out or accepted (ADR-041). */
+  file?(file: AuditFile, category: "file_read" | "file_sent"): Promise<void>;
   /**
    * Optional (ADR-028): hold this request open up to `ms` longer than the transport's
    * timeout, for hab_inbox's wait. Returns the granted milliseconds (0: no hold) and the

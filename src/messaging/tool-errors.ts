@@ -15,6 +15,20 @@ const publicToolErrors: Readonly<Record<string, string>> = Object.freeze({
     "The message or the queue is over its size limit. Send a shorter text or try again later.",
   files_not_accepted:
     "This recipient does not accept files. Nothing was sent. Send the message without files.",
+  file_too_large:
+    "A file, or all files together, is over the size limit. Nothing was sent. Make the files smaller or send fewer, within `max_bytes` or `max_total_bytes`.",
+  unsupported_file_type:
+    "This file type is not accepted. Nothing was sent. Use text/*, application/json, image/png, image/jpeg, image/webp, image/gif or application/pdf.",
+  file_type_mismatch:
+    "A file's content does not match its media_type. Nothing was sent. Give the media_type of the actual content.",
+  invalid_file_content:
+    "A file's content is not usable. Nothing was sent. Text files must be UTF-8 without NUL; base64 must be standard, padded and without spaces.",
+  invalid_file_name:
+    "A file name is not usable. Nothing was sent. Use a plain name of 1 to 255 UTF-8 bytes without slashes, backslashes, `..` or control characters, and not `.`.",
+  file_size_mismatch:
+    "A file's size does not match its content. Nothing was sent. Omit size; HAB computes it.",
+  file_sha256_mismatch:
+    "A file's sha256 does not match its content. Nothing was sent. Omit sha256; HAB computes it.",
   idempotency_conflict:
     "This message_id was already used for a different message. Do not reuse message IDs.",
   invalid_reference:
