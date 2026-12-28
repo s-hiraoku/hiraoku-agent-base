@@ -717,6 +717,176 @@ for (const rename of [false, true]) {
   });
 }
 
+const groupMembers = (configPath) => {
+  const { addresses } = hostAdminStatus(configPath);
+  return Object.fromEntries(
+    addresses.map(({ address, group_id }) => [
+      address,
+      addresses
+        .filter((entry) => entry.group_id === group_id)
+        .map((entry) => `${entry.address}=${entry.agent_id}`)
+        .sort(),
+    ]),
+  );
+};
+
+test("a stopped-host backup restores groups that share several addresses", async (t) => {
+  const f = await fixture(t);
+  const port = await allocateFreePort();
+  const url = `http://127.0.0.1:${port}/mcp`;
+  f.config.port = port;
+  writeFileSync(f.configPath, JSON.stringify(f.config), { mode: 0o600 });
+
+  const tokens = {
+    shared: "a".repeat(64),
+    lab: "b".repeat(64),
+    retired: "c".repeat(64),
+  };
+  const now = Date.now();
+  f.write("credentials.local.json", {
+    version: 1,
+    credentials: Object.entries(tokens).map(([name, token]) => ({
+      sha256: createHash("sha256").update(token).digest("hex"),
+      principal: {
+        issuer: "urn:synthetic:local",
+        audience: url,
+        subject: "synthetic-owner",
+        client_id: "synthetic-client",
+        connection_id: `conn-${name}`,
+      },
+      issued_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 900_000).toISOString(),
+    })),
+  });
+
+  const research = "research@grok-bot.hab";
+  const calendar = "calendar@grok-bot.hab";
+  const lab = "lab@hermes.hab";
+  const draft = "draft@dots.hab";
+  const notes = "notes@dots.hab";
+  const initHost = await startHost(f.configPath);
+  await initHost.close();
+  for (const [name, address] of [
+    ["shared", research],
+    ["shared", calendar],
+    ["lab", lab],
+    ["retired", draft],
+    ["retired", notes],
+  ])
+    hostAdminConnect(f.configPath, {
+      address,
+      connection_id: `conn-${name}`,
+    });
+
+  const send = (host, name, tool, args, as) =>
+    callMcp(host.url, tokens[name], tool, { ...args, as_address: as });
+  const call = async (...request) => {
+    const res = await send(...request);
+    assert.equal(res.status, 200);
+    assert.ok(!res.body.result?.isError, JSON.stringify(res.body));
+    return res.body.result.structuredContent;
+  };
+  const refused = async (...request) => {
+    const res = await send(...request);
+    assert.equal(res.body.result?.isError, true, JSON.stringify(res.body));
+    assert.equal(res.body.result.structuredContent.error, "forbidden");
+    assert.equal(res.body.result.structuredContent.messages, undefined);
+  };
+  const mail = async (host, to, text) =>
+    (await call(host, "lab", "hab_send", { to, text }, lab)).message_id;
+  const inboxIds = async (host, as) =>
+    (await call(host, "shared", "hab_inbox", {}, as)).messages.map(
+      (message) => message.message_id,
+    );
+
+  const read = {};
+  const unread = {};
+  const srcHost = await startHost(f.configPath);
+  try {
+    for (const address of [research, calendar]) {
+      read[address] = await mail(srcHost, address, `read by ${address}`);
+      assert.deepEqual(await inboxIds(srcHost, address), [read[address]]);
+      unread[address] = await mail(srcHost, address, `unread for ${address}`);
+    }
+    // Both addresses work until the disconnect, so their refusal later is the revocation.
+    for (const address of [draft, notes])
+      await call(srcHost, "retired", "hab_inbox", {}, address);
+    assert.deepEqual(
+      hostAdminDisconnect(f.configPath, draft).affected_addresses.sort(),
+      [draft, notes],
+    );
+  } finally {
+    await srcHost.close();
+  }
+
+  const sourceGroups = groupMembers(f.configPath);
+  assert.deepEqual(
+    Object.entries(sourceGroups).map(([address, members]) => [
+      address,
+      members.map((member) => member.split("=")[0]),
+    ]).sort(),
+    [
+      [calendar, [calendar, research]],
+      [draft, [draft, notes]],
+      [lab, [lab]],
+      [notes, [draft, notes]],
+      [research, [calendar, research]],
+    ],
+  );
+
+  const backupDir = join(makeTempDir(t, "hab-group-bundle-"), "bundle");
+  createHostBackup({
+    configPath: f.configPath,
+    outDir: backupDir,
+    includeSecrets: true,
+  });
+  const targetRoot = makeTempDir(t, "hab-group-target-");
+  const prepared = prepareMigrationTarget({
+    backupDir,
+    stateDir: join(targetRoot, "state"),
+    configDir: join(targetRoot, "etc"),
+    auditDir: join(targetRoot, "logs"),
+    port,
+  });
+
+  const restored = await startHost(prepared.config_path);
+  try {
+    assert.deepEqual(groupMembers(prepared.config_path), sourceGroups);
+
+    for (const address of [research, calendar]) {
+      const { state } = await call(
+        restored,
+        "lab",
+        "hab_status",
+        { message_id: read[address] },
+        lab,
+      );
+      assert.equal(state, "acked");
+      await refused(restored, "lab", "hab_inbox", {}, address);
+    }
+    for (const address of [research, calendar])
+      assert.deepEqual(await inboxIds(restored, address), [unread[address]]);
+
+    for (const address of [draft, notes])
+      await refused(restored, "retired", "hab_inbox", {}, address);
+
+    const { message_id } = await call(
+      restored,
+      "shared",
+      "hab_send",
+      { to: lab, text: "sent as calendar after restore" },
+      calendar,
+    );
+    const inbox = await call(restored, "lab", "hab_inbox", {}, lab);
+    assert.deepEqual(
+      inbox.messages.map((message) => [message.message_id, message.from]),
+      [[message_id, calendar]],
+    );
+  } finally {
+    await restored.close();
+  }
+});
+
 test("prepareMigrationTarget refuses missing secrets, non-empty targets, and non-HTTPS resource_url", async (t) => {
   const f = await fixture(t);
   const host = await startHost(f.configPath);
