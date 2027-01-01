@@ -299,7 +299,7 @@
     },
     {
       "path": "docs/auth-groups.md",
-      "sha256": "34380fa24824a4f159d0df28119ec51abdb7cdd8c96d78dffbbae6b8373e3ea7",
+      "sha256": "6bcd6d099eeb13725290980cc6d1ef5ec6201fbf456f33d3b35a54635622b216",
       "role": "normative",
       "review": "reviewed",
       "summary": "Adopted group trust boundary separates verified shared authentication from immutable per-address delivery identities/inboxes. Every connection authenticates through a group, and migrate() moves earlier direct 1:1 bindings into single-member groups; all five tools enforce own-side selection, expected ID, current membership/grants/stop under write guard while cross-group destination delivery remains allowed. Within-group credential holders can use sibling names/mailboxes and this is disclosed. Fixed outbox/inbox/ACK identities, bounded redacted provenance, separate admin operations and client-owned refresh are required; live refresh remains limited. Reviewed PR #216: repeated poll/status by the same agent coalesces into the latest operation record with refreshed at; submit remains per-call. Separate management authority, write guard and fail-closed audit writes remain unchanged. 2026-12-24: #355: the restore of Registry v2/v3 is tested (test/hab-backup.test.js, #350) except for a group with several addresses, which stays open; configured-host adds GET /api/traffic to the dashboard check. HAB-A06, A07 and A16 keep their meaning; only the cited passages' remaining-work sentences changed. 2027-01-01: the stopped-host restore test now also covers groups with several addresses (#397); no requirement change"
@@ -2215,13 +2215,13 @@
           "path": "docs/auth-groups.md",
           "start": 92,
           "end": 94,
-          "excerpt_sha256": "b274ddae1aa0fabcb62da6a7e4983b46304fab32b8a5d108b2043226d3e6b283"
+          "excerpt_sha256": "7664710124c1efc5aa5cffc418c4e48fc74bfe2010dd05a4e822a6aabcb85e39"
         },
         {
           "path": "docs/auth-groups.md",
           "start": 92,
           "end": 94,
-          "excerpt_sha256": "b274ddae1aa0fabcb62da6a7e4983b46304fab32b8a5d108b2043226d3e6b283"
+          "excerpt_sha256": "7664710124c1efc5aa5cffc418c4e48fc74bfe2010dd05a4e822a6aabcb85e39"
         },
         {
           "path": "src/hab/README.md",
@@ -2253,7 +2253,7 @@
           "path": "docs/auth-groups.md",
           "start": 94,
           "end": 94,
-          "excerpt_sha256": "f21f8c252f0ef51469c84934ca927e1356aab0d0a444795a64cfd1bc44a52de6"
+          "excerpt_sha256": "e856762e6f74d6427695652b901def62b1bcbb2dd145b78636d9b5e97e417861"
         },
         {
           "path": "docs/host-service.md",
