@@ -25,7 +25,7 @@
     "hab:notify": "node scripts/hab-notify.ts",
     "test:communication-boundary": "node --test --test-reporter=tap test/common-mcp-boundary.test.js test/hab-mcp-resolve.test.js",
     "test:delivery-lab": "node scripts/delivery-lab.mjs",
-    "test:tools": "node --test test/tools/*.test.ts test/compatibility/native-trial-preflight.test.js"
+    "test:tools": "node --test test/tools/*.test.ts test/compatibility/native-trial-preflight.test.js test/delivery-lab/*.test.js"
   },
   "dependencies": {
     "@a2a-js/sdk": "1.3.0",
